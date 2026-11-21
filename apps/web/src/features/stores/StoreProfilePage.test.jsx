@@ -66,9 +66,7 @@ describe('Perfil de tienda: cabecera', () => {
 
   it('una tienda sin WhatsApp muestra el botón deshabilitado y "No disponible"', async () => {
     server.use(
-      http.get('*/api/v1/stores', () =>
-        HttpResponse.json({ items: [{ ...store, whatsappE164: null }] }),
-      ),
+      http.get('*/api/v1/stores/:id', () => HttpResponse.json({ ...store, whatsappE164: null })),
     );
     await open();
     expect(
@@ -220,7 +218,7 @@ describe('Perfil de tienda: estados', () => {
   });
 
   it('un fallo de red muestra el error con reintento', async () => {
-    server.use(http.get('*/api/v1/stores', () => HttpResponse.error()));
+    server.use(http.get('*/api/v1/stores/:id', () => HttpResponse.error()));
     renderApp(`/tiendas/${store.id}`);
     expect(
       await screen.findByRole('button', { name: 'Reintentar' }, { timeout: 3000 }),
