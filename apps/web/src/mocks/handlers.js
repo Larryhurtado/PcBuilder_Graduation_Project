@@ -65,6 +65,22 @@ export const handlers = [
     return HttpResponse.json({ items });
   }),
 
+  // Un comercio verificado por id (GET /stores/{id}); 404 con el formato de error de la API
+  http.get(api('/stores/:id'), ({ params }) => {
+    const store = publicStores.find((item) => item.id === params.id);
+    return store
+      ? HttpResponse.json(store)
+      : HttpResponse.json(
+          {
+            code: 'STORE_NOT_FOUND',
+            message: 'No encontramos ese comercio.',
+            details: null,
+            requestId: 'mock-request',
+          },
+          { status: 404 },
+        );
+  }),
+
   // HU-08: vistas y clics a WhatsApp
   http.post(api('/events'), () => new HttpResponse(null, { status: 204 })),
 ];
