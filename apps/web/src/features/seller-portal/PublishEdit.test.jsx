@@ -231,3 +231,46 @@ describe('Publicar: modo edición (?editar=)', () => {
     expect(screen.getByLabelText('Precio de venta al público (COP)')).toBeDisabled();
   });
 });
+
+describe('Publicar: cancelar', () => {
+  it('al editar sin cambios, "Cancelar edición" vuelve al inventario sin preguntar', async () => {
+    withImages();
+    const { user, router } = await openEdit();
+    await user.click(screen.getByRole('button', { name: 'Cancelar edición' }));
+    await goesToInventory(router);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('con cambios pregunta antes de descartar y "Cancelar" en el aviso sigue editando', async () => {
+    withImages();
+    const { user, router } = await openEdit();
+    await setPrice(user, '900000');
+    await user.click(screen.getByRole('button', { name: 'Cancelar edición' }));
+    const dialog = within(await screen.findByRole('dialog', { name: '¿Descartar los cambios?' }));
+    expect(dialog.getByText(/no se guardarán/)).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(router.state.location.pathname).toBe('/vendedor/publicar');
+    expect(screen.getByLabelText('Precio de venta al público (COP)')).toHaveValue('900.000');
+  });
+
+  it('confirmar el descarte vuelve al inventario sin guardar nada', async () => {
+    withImages();
+    const calls = capturePatch();
+    const { user, router } = await openEdit();
+    await setPrice(user, '900000');
+    await user.click(screen.getByRole('button', { name: 'Cancelar edición' }));
+    const dialog = within(await screen.findByRole('dialog', { name: '¿Descartar los cambios?' }));
+    await user.click(dialog.getByRole('button', { name: 'Descartar cambios' }));
+    await goesToInventory(router);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('el botón también está en los pasos siguientes', async () => {
+    withImages();
+    const { user, router } = await openEdit();
+    await toReview(user);
+    await user.click(screen.getByRole('button', { name: 'Cancelar edición' }));
+    await goesToInventory(router);
+  });
+});

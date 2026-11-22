@@ -2,6 +2,7 @@ import { formatCOP } from '../../shared/lib/format.js';
 import { specLine } from '../../shared/lib/specs.js';
 import CategoryIcon from '../../shared/ui/CategoryIcon.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
+import OfferThumb from '../../shared/ui/OfferThumb.jsx';
 import StatusPill from '../../shared/ui/StatusPill.jsx';
 import { lowerFirst } from './analysis.js';
 
@@ -114,13 +115,11 @@ export default function SlotCard({ slot, offer, slotAnalysis, hint, onPick, onRe
           </span>
         </div>
         <div className="flex gap-space-sm">
-          <div
-            className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-surface p-2 ${
-              conflict ? 'text-incompatible' : 'text-outline'
-            }`}
-          >
-            <CategoryIcon category={category} className="h-8 w-8" />
-          </div>
+          <OfferThumb
+            offer={offer}
+            className={`h-16 w-16 ${conflict ? 'text-incompatible' : 'text-outline'}`}
+            iconClassName="h-8 w-8"
+          />
           <div className="min-w-0 space-y-1">
             <h3
               className="line-clamp-2 text-headline-sm text-on-surface"

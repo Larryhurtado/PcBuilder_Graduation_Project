@@ -346,3 +346,47 @@ describe('Asistente de ensamblaje: cotización formal', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
+
+describe('Asistente de ensamblaje: fotos de las piezas', () => {
+  const photo = 'https://example.test/ryzen.jpg';
+  const restore = [];
+  afterEach(() => {
+    while (restore.length) restore.pop()();
+  });
+  const withCover = (offer) => {
+    const before = offer.coverImageUrl;
+    offer.coverImageUrl = photo;
+    restore.push(() => {
+      offer.coverImageUrl = before;
+    });
+  };
+
+  it('la ranura con una pieza elegida muestra su foto en vez del icono', () => {
+    const cpu = findOffer('AMD Ryzen 5 7600', tecno);
+    withCover(cpu);
+    setParts({ cpu });
+    renderApp('/armador');
+    expect(slot('Procesador').querySelector('img')).toHaveAttribute('src', photo);
+  });
+
+  it('una pieza sin foto conserva el icono y la ranura vacía no tiene foto', () => {
+    setParts({ cpu: findOffer('AMD Ryzen 5 7600', tecno) });
+    renderApp('/armador');
+    expect(slot('Procesador').querySelector('img')).toBeNull();
+    expect(slot('Procesador').querySelector('svg')).not.toBeNull();
+    expect(slot('Placa Base').querySelector('img')).toBeNull();
+  });
+
+  it('el selector muestra la foto de cada opción que la tiene', async () => {
+    withCover(findOffer('AMD Ryzen 5 7600', tecno));
+    const user = userEvent.setup();
+    renderApp('/armador');
+    await user.click(within(slot('Procesador')).getByRole('button', { name: /Elegir componente/ }));
+    const picker = within(await screen.findByRole('dialog', { name: 'Elegir procesador' }));
+    await picker.findByText('AMD Ryzen 7 7800X3D');
+    const images = picker
+      .getAllByRole('presentation', { hidden: true })
+      .filter((el) => el.tagName === 'IMG');
+    expect(images.map((img) => img.getAttribute('src'))).toContain(photo);
+  });
+});

@@ -2,24 +2,42 @@ import { useMemo, useState } from 'react';
 import { formatCOP, formatLocation, formatWarranty, initials } from '../../shared/lib/format.js';
 import ConditionChip from '../../shared/ui/ConditionChip.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
+import OfferThumb from '../../shared/ui/OfferThumb.jsx';
 import WhatsAppLink from '../../shared/ui/WhatsAppLink.jsx';
 import { AddToBuildButton } from '../catalog/OfferActions.jsx';
 
 const place = ({ commercialCenter, city, department }) =>
   [commercialCenter, formatLocation({ city, department })].filter(Boolean).join(' • ');
 
-function OfferRow({ offer, best, inBuild, replaces, onAdd }) {
+function OfferRow({ offer, best, selected, multiple, onSelect, inBuild, replaces, onAdd }) {
   const { store } = offer;
   return (
-    <li className="list-none rounded-2xl bg-surface-container p-space-md">
+    <li
+      aria-current={multiple && selected ? 'true' : undefined}
+      className={`list-none rounded-2xl bg-surface-container p-space-md ${
+        multiple && selected ? 'ring-2 ring-primary/60' : ''
+      }`}
+    >
       <div className="flex flex-col gap-space-md md:flex-row md:items-center md:justify-between">
         <div className="flex min-w-0 items-start gap-space-md">
-          <span
-            aria-hidden="true"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface text-label-md text-primary"
+          <button
+            type="button"
+            onClick={() => onSelect(offer.offerId)}
+            aria-pressed={selected}
+            aria-label={`Ver las fotos de ${store.name}`}
+            className="shrink-0 rounded-xl outline-offset-2"
           >
-            {initials(store.name)}
-          </span>
+            {offer.coverImageUrl ? (
+              <OfferThumb offer={offer} className="h-14 w-14" />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="flex h-14 w-14 items-center justify-center rounded-xl bg-surface text-label-md text-primary"
+              >
+                {initials(store.name)}
+              </span>
+            )}
+          </button>
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-x-space-sm gap-y-1">
               <h3 className="text-headline-sm text-on-surface">{store.name}</h3>
@@ -62,9 +80,10 @@ function OfferRow({ offer, best, inBuild, replaces, onAdd }) {
 
 /**
  * Ofertas del componente por tienda, con filtro por ciudad y orden por precio.
- * @param {{ offers: any[], parts: Record<string, any>, onAdd: (offer: any) => void }} props
+ * Tocar la miniatura de una oferta elige sus fotos en la galería de la ficha (`selectedId`).
+ * @param {{ offers: any[], parts: Record<string, any>, onAdd: (offer: any) => void, selectedId: string, onSelect: (offerId: string) => void }} props
  */
-export default function ProductOffers({ offers, parts, onAdd }) {
+export default function ProductOffers({ offers, parts, onAdd, selectedId, onSelect }) {
   const [city, setCity] = useState('');
   const [sort, setSort] = useState('price_asc');
 
@@ -126,6 +145,9 @@ export default function ProductOffers({ offers, parts, onAdd }) {
               key={offer.offerId}
               offer={offer}
               best={offers.length > 1 && offer.priceCop === bestPrice}
+              selected={offer.offerId === selectedId}
+              multiple={offers.length > 1}
+              onSelect={onSelect}
               inBuild={inBuild}
               replaces={Boolean(current) && !inBuild}
               onAdd={onAdd}

@@ -3,10 +3,10 @@ import { useMemo, useState } from 'react';
 import { getErrorMessage } from '../../shared/api/client.js';
 import { formatCOP } from '../../shared/lib/format.js';
 import { specLine } from '../../shared/lib/specs.js';
-import CategoryIcon from '../../shared/ui/CategoryIcon.jsx';
 import Dialog from '../../shared/ui/Dialog.jsx';
 import ErrorNotice from '../../shared/ui/ErrorNotice.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
+import OfferThumb from '../../shared/ui/OfferThumb.jsx';
 import StatusPill from '../../shared/ui/StatusPill.jsx';
 import { candidateStatus, toEngineBuild } from './analysis.js';
 import { usePickerOffers } from './queries.js';
@@ -52,9 +52,7 @@ function PickerRow({ offer, status, selected, onSelect }) {
   return (
     <li className="flex flex-col gap-space-sm rounded-2xl bg-surface-container-low p-space-md">
       <div className="flex gap-space-sm">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-surface text-outline">
-          <CategoryIcon category={component.category} className="h-7 w-7" />
-        </div>
+        <OfferThumb offer={offer} className="h-14 w-14 text-outline" iconClassName="h-7 w-7" />
         <div className="min-w-0 space-y-1">
           <h3 className="text-label-md font-semibold text-on-surface">{component.displayName}</h3>
           {line && <p className="tnum text-body-sm text-on-surface-variant">{line}</p>}

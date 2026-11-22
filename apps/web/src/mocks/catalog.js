@@ -155,10 +155,10 @@ const sorters = {
   price_desc: (a, b) => b.priceCop - a.priceCop || b.offerId.localeCompare(a.offerId),
 };
 
-const withoutSpecs = ({ component: { specs: _specs, ...component }, ...offer }) => ({
-  ...offer,
-  component,
-});
+/** Forma de un listado: sin especificaciones ni `images` (las fotos solo van en GET /offers/{id}). */
+const listShape = ({ images: _images, ...offer }) => offer;
+const withoutSpecs = ({ component: { specs: _specs, ...component }, ...offer }) =>
+  listShape({ ...offer, component });
 
 /**
  * @param {URLSearchParams} params parámetros de consulta de GET /offers
@@ -201,7 +201,7 @@ export function searchOffers(params = new URLSearchParams()) {
   const page = matches.slice(offset, offset + limit);
   const next = offset + limit;
   return {
-    items: includeSpecs ? page : page.map(withoutSpecs),
+    items: includeSpecs ? page.map(listShape) : page.map(withoutSpecs),
     nextCursor: next < matches.length ? btoa(JSON.stringify({ offset: next })) : null,
   };
 }
