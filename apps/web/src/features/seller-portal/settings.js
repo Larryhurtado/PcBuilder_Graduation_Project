@@ -111,7 +111,10 @@ export function toPatch(draft, store, { lockedIdentity }) {
     const place = resolveLocation(draft);
     if (place.city !== (store.city ?? '')) patch.city = place.city;
     if (place.department !== (store.department ?? '')) patch.department = place.department;
-    if (place.commercialCenter !== (store.commercialCenter ?? null)) {
+    // Solo si cambió la ubicación elegida: una tienda con un centro comercial que no está en la
+    // lista (se guardó por otra vía) lo conserva mientras no se toque el selector.
+    const moved = draft.location !== locationOf(store);
+    if (moved && place.commercialCenter !== (store.commercialCenter ?? null)) {
       patch.commercialCenter = place.commercialCenter;
     }
   }

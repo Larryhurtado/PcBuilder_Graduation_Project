@@ -169,6 +169,13 @@ describe('toPatch', () => {
     ).toEqual({ city: 'Pereira', department: 'Risaralda', commercialCenter: null });
   });
 
+  it('un centro comercial que no está en la lista se conserva si no se toca la ubicación', () => {
+    const custom = { ...store, city: 'Cali', commercialCenter: 'C.C. Propio' };
+    const draft = { ...draftFromStore(custom), tradeName: 'Otro nombre' };
+    expect(draft.location).toBe('other');
+    expect(toPatch(draft, custom, open)).toEqual({ tradeName: 'Otro nombre' });
+  });
+
   it('no envía datos en blanco que la API no acepta vacíos', () => {
     const empty = { ...store, nit: null, whatsappE164: null, address: null };
     const blank = { ...draftFromStore(empty) };

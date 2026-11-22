@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { components, findOffer } from '../../mocks/data.js';
 import { server } from '../../mocks/node.js';
 import { renderApp } from '../../test/utils.jsx';
@@ -206,6 +206,50 @@ describe('Ficha: agregar al armado', () => {
     );
     expect(useBuildStore.getState().parts.cpu.component.displayName).toBe('AMD Ryzen 5 7600');
     expect(screen.getByRole('status')).toHaveTextContent('reemplazó a');
+  });
+});
+
+describe('Ficha: visitas', () => {
+  afterEach(() => {
+    delete navigator.sendBeacon;
+  });
+
+  const sent = async () =>
+    Promise.all(
+      navigator.sendBeacon.mock.calls.map(async ([, body]) => JSON.parse(await body.text())),
+    );
+
+  it('abrir la ficha registra una visita por cada oferta que muestra', async () => {
+    navigator.sendBeacon = vi.fn(() => true);
+    await open(ryzen);
+    await offersSection().findAllByRole('link', { name: 'WhatsApp' });
+    await waitFor(() => expect(navigator.sendBeacon).toHaveBeenCalledTimes(2));
+    const events = await sent();
+    expect(events.every((event) => event.type === 'view')).toBe(true);
+    const shown = (await import('../../mocks/data.js')).offers
+      .filter((offer) => offer.component.id === ryzen.id)
+      .map((offer) => offer.offerId);
+    expect(events.map((event) => event.offerId).sort()).toEqual(shown.sort());
+  });
+
+  it('no repite la visita aunque la ficha se vuelva a renderizar', async () => {
+    navigator.sendBeacon = vi.fn(() => true);
+    const { user } = { user: userEvent.setup() };
+    await open(ryzen);
+    await offersSection().findAllByRole('link', { name: 'WhatsApp' });
+    await waitFor(() => expect(navigator.sendBeacon).toHaveBeenCalledTimes(2));
+    await user.selectOptions(screen.getByLabelText(/Ordenar/), 'price_desc');
+    expect(navigator.sendBeacon).toHaveBeenCalledTimes(2);
+  });
+
+  it('un producto sin ofertas no registra visitas', async () => {
+    navigator.sendBeacon = vi.fn(() => true);
+    server.use(
+      http.get('*/api/v1/offers', () => HttpResponse.json({ items: [], nextCursor: null })),
+    );
+    await open(ryzen);
+    await screen.findByRole('heading', { name: /Ofertas verificadas/ });
+    expect(navigator.sendBeacon).not.toHaveBeenCalled();
   });
 });
 

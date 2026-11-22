@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError, getErrorMessage } from '../../shared/api/client.js';
+import { trackOfferEvent } from '../../shared/api/events.js';
 import { PLATFORM_NAME } from '../../shared/config.js';
 import { formatCOP } from '../../shared/lib/format.js';
 import { categoryLabels, keyMetrics, specLine } from '../../shared/lib/specs.js';
@@ -113,6 +114,15 @@ export default function ProductPage() {
   useEffect(() => {
     document.title = `${component?.displayName ?? 'Producto'} · ${PLATFORM_NAME}`;
   }, [component?.displayName]);
+
+  // Abrir la ficha cuenta como una visita a cada oferta que se muestra, con o sin sesión. Una sola
+  // vez por apertura (la API además descarta la misma visita repetida en 30 minutos).
+  const viewedProduct = useRef(null);
+  useEffect(() => {
+    if (!offersQuery.isSuccess || viewedProduct.current === id) return;
+    viewedProduct.current = id;
+    for (const offer of offersQuery.data.items) trackOfferEvent(offer.offerId, 'view');
+  }, [id, offersQuery.isSuccess, offersQuery.data]);
 
   // Las ofertas del listado no traen especificaciones: se completan con las de la ficha
   const offers = useMemo(
