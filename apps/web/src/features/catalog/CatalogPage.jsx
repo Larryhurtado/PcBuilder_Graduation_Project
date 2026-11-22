@@ -19,7 +19,7 @@ import { useCatalogFilters } from './useCatalogFilters.js';
 
 const FILTERS_TITLE_ID = 'filtros-titulo';
 
-const gridClass = 'grid grid-cols-1 gap-space-md md:grid-cols-2';
+const gridClass = 'grid grid-cols-1 gap-space-md sm:grid-cols-2';
 
 function EmptyState({ hasFilters, onClear }) {
   return (

@@ -5,7 +5,7 @@ import OfferCard, { OfferCardSkeleton } from '../../shared/ui/OfferCard.jsx';
 import { alternativeCriterion, ALTERNATIVES_LIMIT } from './alternatives.js';
 import { useAlternatives } from './queries.js';
 
-const grid = 'grid grid-cols-1 gap-space-md md:grid-cols-2';
+const grid = 'grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-3';
 
 /**
  * Alternativas directas: otras piezas de la categoría que comparten el dato clave de la que se está

@@ -5,7 +5,7 @@
  */
 
 /** Cuántas alternativas se muestran. */
-export const ALTERNATIVES_LIMIT = 4;
+export const ALTERNATIVES_LIMIT = 3;
 
 /**
  * Filtros de GET /offers que deja a las piezas con el mismo dato clave.

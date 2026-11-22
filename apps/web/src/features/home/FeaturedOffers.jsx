@@ -5,7 +5,7 @@ import OfferCard, { OfferCardSkeleton } from '../../shared/ui/OfferCard.jsx';
 import SectionHeader from '../../shared/ui/SectionHeader.jsx';
 import { useFeaturedOffers } from './queries.js';
 
-const grid = 'grid grid-cols-1 gap-space-md md:grid-cols-2';
+const grid = 'grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-3';
 
 /** HU-02: ofertas recientes de comercios verificados. */
 export default function FeaturedOffers() {
@@ -22,7 +22,7 @@ export default function FeaturedOffers() {
 
       {isPending && (
         <div className={grid} role="status" aria-label="Cargando ofertas">
-          {Array.from({ length: 4 }, (_, index) => (
+          {Array.from({ length: 6 }, (_, index) => (
             <OfferCardSkeleton key={index} />
           ))}
         </div>

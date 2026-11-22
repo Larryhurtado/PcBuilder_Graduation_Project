@@ -121,12 +121,18 @@ describe('OfferCard: estructura y diseño', () => {
     );
   });
 
-  it('es horizontal cuando la propia tarjeta tiene sitio y vertical cuando es angosta', () => {
+  it('la foto va arriba, grande (4:3), y los datos debajo, en cualquier ancho', () => {
     const { container } = renderWithProviders(<OfferCard offer={ryzen} />);
-    expect(container.firstElementChild.className).toContain('@container');
     const article = screen.getByRole('article');
     expect(article.className).toContain('flex-col');
-    expect(article.className).toContain('@min-[26rem]:flex-row');
+    expect(article.className).not.toContain('flex-row');
+    const photo = container.querySelector('article > div');
+    expect(photo.className).toContain('aspect-4/3');
+    expect(photo.className).toContain('w-full');
+    // el título va después de la foto
+    expect(photo.compareDocumentPosition(screen.getByRole('heading', { level: 3 }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   it('el precio y los botones van abajo y la garantía debajo del precio', () => {
@@ -179,9 +185,9 @@ describe('OfferCard: estructura y diseño', () => {
     expect(view.container.querySelector('article > div')).toHaveClass('bg-white');
   });
 
-  it('el marcador de carga ocupa el mismo espacio y no se anuncia', () => {
+  it('el marcador de carga reserva la foto 4:3 y no se anuncia', () => {
     const { container } = renderWithProviders(<OfferCardSkeleton />);
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-    expect(container.firstElementChild.className).toContain('@container');
+    expect(container.firstElementChild.firstElementChild.className).toContain('aspect-4/3');
   });
 });

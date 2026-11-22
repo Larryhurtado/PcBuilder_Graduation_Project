@@ -19,7 +19,7 @@ import CatalogCard, { CatalogCardSkeleton } from '../catalog/CatalogCard.jsx';
 import { useStore, useStoreOffers } from './queries.js';
 import { OFFER_SORTS, useStoreOfferFilters } from './useStoreOfferFilters.js';
 
-const gridClass = 'grid grid-cols-1 gap-space-md md:grid-cols-2';
+const gridClass = 'grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-3';
 
 function Breadcrumb({ name }) {
   return (
