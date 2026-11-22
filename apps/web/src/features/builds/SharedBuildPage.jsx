@@ -5,17 +5,19 @@ import { ApiError, getErrorMessage } from '../../shared/api/client.js';
 import { PLATFORM_NAME } from '../../shared/config.js';
 import { copyText } from '../../shared/lib/clipboard.js';
 import { formatCOP, formatDate } from '../../shared/lib/format.js';
+import { printPage } from '../../shared/lib/print.js';
 import { specLine } from '../../shared/lib/specs.js';
 import { notify } from '../../shared/notices.js';
 import { useSession } from '../../shared/session/useSession.js';
-import ComingSoonButton from '../../shared/ui/ComingSoonButton.jsx';
 import ConfirmDialog from '../../shared/ui/ConfirmDialog.jsx';
 import Container from '../../shared/ui/Container.jsx';
 import ErrorNotice from '../../shared/ui/ErrorNotice.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
+import PrintOnly from '../../shared/ui/PrintOnly.jsx';
 import Toast from '../../shared/ui/Toast.jsx';
 import WhatsAppLink from '../../shared/ui/WhatsAppLink.jsx';
 import { analyzeBuild } from '../builder/analysis.js';
+import QuoteSheet from '../builder/QuoteSheet.jsx';
 import { useBuildStore } from '../builder/store.js';
 import { useCloneBuild, useSharedBuild, useSharedParts } from './queries.js';
 import { restoreNotice } from './restore.js';
@@ -187,6 +189,9 @@ export default function SharedBuildPage() {
 
   const available = Object.keys(parts).length;
   const canCopy = available > 0;
+  const printTitle = analysis
+    ? 'En el diálogo de impresión puedes imprimir o guardar como PDF'
+    : 'Este armado no tiene piezas con oferta vigente para cotizar';
   const savedDate = formatDate(build.updatedAt);
   const currentTotal = analysis?.total ?? 0;
   const clearance = gpuClearance(parts);
@@ -263,11 +268,16 @@ export default function SharedBuildPage() {
             <Icon name="link" className="text-[18px]" />
             Compartir enlace
           </button>
-          <ComingSoonButton
-            icon="picture_as_pdf"
-            label="Descargar PDF"
-            className="min-h-11 border border-outline-variant px-4 text-on-surface"
-          />
+          <button
+            type="button"
+            onClick={printPage}
+            disabled={!analysis}
+            title={printTitle}
+            className="flex min-h-11 items-center gap-2 rounded-xl border border-outline-variant px-4 text-label-md text-on-surface transition-colors hover:bg-surface-variant disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Icon name="picture_as_pdf" className="text-[18px]" />
+            Descargar PDF
+          </button>
           <button
             type="button"
             onClick={handleCopy}
@@ -440,11 +450,16 @@ export default function SharedBuildPage() {
               <Icon name="content_copy" className="text-[18px]" />
               Copiar en mi armado
             </button>
-            <ComingSoonButton
-              icon="download"
-              label="Descargar cotización (PDF)"
-              className="min-h-12 w-full border border-outline-variant px-4 text-on-surface"
-            />
+            <button
+              type="button"
+              onClick={printPage}
+              disabled={!analysis}
+              title={printTitle}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-outline-variant px-4 text-label-md text-on-surface transition-colors hover:bg-surface-variant disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Icon name="download" className="text-[18px]" />
+              Descargar cotización (PDF)
+            </button>
 
             {build.isOwner ? (
               <Link
@@ -494,6 +509,12 @@ export default function SharedBuildPage() {
       />
 
       {toast && <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />}
+
+      {analysis && (
+        <PrintOnly>
+          <QuoteSheet parts={parts} analysis={analysis} name={build.name} />
+        </PrintOnly>
+      )}
     </Container>
   );
 }

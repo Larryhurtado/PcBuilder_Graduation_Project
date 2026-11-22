@@ -14,3 +14,15 @@ export async function getComponentOffers({ id, signal }) {
   });
   return offerListResponseSchema.parse(data);
 }
+
+/**
+ * Ofertas de otras piezas de la misma categoría que comparten el dato clave (socket, tipo de
+ * memoria…), de la más barata a la más cara y con especificaciones (GET /offers).
+ */
+export async function getAlternativeOffers({ category, filters, signal }) {
+  const data = await apiFetch('/offers', {
+    query: { category, ...filters, sort: 'price_asc', limit: 50, includeSpecs: true },
+    signal,
+  });
+  return offerListResponseSchema.parse(data);
+}

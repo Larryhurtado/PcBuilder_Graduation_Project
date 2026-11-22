@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoUsers, signInMock } from '../../mocks/auth.js';
 import { findOffer, offers as dataOffers } from '../../mocks/data.js';
 import { server } from '../../mocks/node.js';
@@ -14,6 +14,9 @@ const route = (path) => `*/api/v1${path}`;
 const location = (router) => router.state.location.pathname + router.state.location.search;
 
 beforeEach(() => useBuildStore.setState({ parts: {} }));
+afterEach(() => {
+  delete window.print;
+});
 
 /** Abrir un armado pide las piezas y ofertas de cada componente: con cobertura tarda más. */
 const open = async (code = 'GAMEam5Set', account = null) => {
@@ -148,14 +151,31 @@ describe('Armado compartido: acciones', () => {
     );
   });
 
-  it('"Descargar PDF" está deshabilitado como "Próximamente"', async () => {
-    await open();
+  it('"Descargar PDF" abre el diálogo de impresión con la cotización del armado', async () => {
+    window.print = vi.fn();
+    const { user } = await open();
+    await loaded();
     const buttons = screen.getAllByRole('button', { name: /PDF/ });
-    expect(buttons.length).toBeGreaterThan(0);
-    for (const button of buttons) {
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) expect(button).toBeEnabled();
+    await user.click(buttons[0]);
+    await user.click(buttons[1]);
+    expect(window.print).toHaveBeenCalledTimes(2);
+    const area = document.querySelector('.print-only');
+    expect(area).toHaveTextContent('Setup Gaming AM5');
+    expect(area.querySelector('table')).not.toBeNull();
+  });
+
+  it('sin piezas con oferta vigente no hay nada que imprimir', async () => {
+    server.use(
+      http.get(route('/offers'), () => HttpResponse.json({ items: [], nextCursor: null })),
+    );
+    await open();
+    await screen.findAllByText('Sin oferta vigente');
+    for (const button of screen.getAllByRole('button', { name: /PDF/ })) {
       expect(button).toBeDisabled();
-      expect(button).toHaveTextContent('Próximamente');
     }
+    expect(document.querySelector('.print-only')).toBeNull();
   });
 
   it('"Copiar en mi armado" carga las piezas en el asistente sin pedir sesión', async () => {

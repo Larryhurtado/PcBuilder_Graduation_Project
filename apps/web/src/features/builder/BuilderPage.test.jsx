@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findOffer } from '../../mocks/data.js';
 import { renderApp } from '../../test/utils.jsx';
 import { useBuildStore } from './store.js';
@@ -35,14 +35,10 @@ describe('Asistente de ensamblaje: armado vacío', () => {
     expect(screen.getByText(/Aún no hay reglas que verificar/)).toBeInTheDocument();
   });
 
-  it('las funciones que llegan después se ven deshabilitadas con "Próximamente"', () => {
+  it('sin piezas no se puede descargar la cotización', () => {
     renderApp('/armador');
-    // Exportar ID y Copiar enlace ya comparten; solo el PDF llega después
-    for (const name of [/Descargar cotización/]) {
-      const button = screen.getByRole('button', { name });
-      expect(button).toBeDisabled();
-      expect(button).toHaveTextContent('Próximamente');
-    }
+    expect(screen.getByRole('button', { name: /Descargar cotización/ })).toBeDisabled();
+    expect(document.querySelector('.print-only')).toBeNull();
   });
 
   it('el aviso de transparencia no promete pagos ni ofertas garantizadas', () => {
@@ -282,6 +278,49 @@ describe('Asistente de ensamblaje: Tu armado', () => {
   });
 });
 
+describe('Asistente de ensamblaje: imprimir la cotización', () => {
+  afterEach(() => {
+    delete window.print;
+  });
+
+  it('con piezas, "Descargar cotización" abre el diálogo de impresión', async () => {
+    window.print = vi.fn();
+    setParts({ gpu: findOffer('RTX 4060 Ti'), case: findOffer('NR200P') });
+    const user = userEvent.setup();
+    renderApp('/armador');
+    await user.click(screen.getByRole('button', { name: /Descargar cotización/ }));
+    expect(window.print).toHaveBeenCalledTimes(1);
+  });
+
+  it('lo que se imprime es la hoja de la cotización con todas las columnas', () => {
+    setParts({ gpu: findOffer('RTX 4060 Ti') });
+    renderApp('/armador');
+    const area = document.querySelector('.print-only');
+    expect(area).not.toBeNull();
+    expect(area).toHaveAttribute('aria-hidden', 'true');
+    expect(within(area).getByText(/Reporte técnico de especificaciones/)).toBeInTheDocument();
+    expect(within(area).getByText(/RTX 4060 Ti/)).toBeInTheDocument();
+    // En papel nunca se esconde una columna por el ancho de la pantalla
+    const headers = within(area).getAllByRole('columnheader', { hidden: true });
+    expect(headers).toHaveLength(5);
+    for (const header of headers.filter((cell) => cell.className.includes('hidden'))) {
+      expect(header.className).toContain('print:table-cell');
+    }
+  });
+
+  it('los botones del modal también imprimen', async () => {
+    window.print = vi.fn();
+    setParts({ gpu: findOffer('RTX 4060 Ti') });
+    const user = userEvent.setup();
+    renderApp('/armador');
+    await user.click(screen.getByRole('button', { name: 'Vista cotización formal' }));
+    const dialog = within(await screen.findByRole('dialog', { name: /Previsualización/ }));
+    await user.click(dialog.getByRole('button', { name: /Imprimir cotización/ }));
+    await user.click(dialog.getByRole('button', { name: /Guardar PDF/ }));
+    expect(window.print).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('Asistente de ensamblaje: cotización formal', () => {
   it('muestra la vista previa con piezas, comercios y total, sin IVA', async () => {
     setParts({ gpu: findOffer('RTX 4060 Ti'), case: findOffer('NR200P') });
@@ -300,9 +339,8 @@ describe('Asistente de ensamblaje: cotización formal', () => {
     expect(dialog.getByText(/ADVERTENCIA TÉCNICA/)).toBeInTheDocument();
     expect(dialog.getByText(/La GPU mide 338 mm y la caja admite 330 mm/)).toBeInTheDocument();
     expect(dialog.queryByText(/IVA/)).not.toBeInTheDocument();
-    // imprimir y guardar PDF llegan después
-    expect(dialog.getByRole('button', { name: /Imprimir cotización/ })).toBeDisabled();
-    expect(dialog.getByRole('button', { name: /Guardar PDF/ })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: /Imprimir cotización/ })).toBeEnabled();
+    expect(dialog.getByRole('button', { name: /Guardar PDF/ })).toBeEnabled();
 
     await user.click(dialog.getByRole('button', { name: 'Cerrar cotización' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

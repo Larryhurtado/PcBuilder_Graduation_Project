@@ -199,3 +199,33 @@
     }
   }
 }
+
+/* Impresión: solo se imprime el contenido de <PrintOnly> (cotizaciones); el resto se oculta */
+.print-only {
+  display: none;
+}
+
+@media print {
+  body > *:not(.print-only) {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  /* Que los fondos grises de la tabla salgan aunque el navegador no imprima fondos por defecto */
+  .print-only * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  @page {
+    margin: 12mm;
+  }
+}
