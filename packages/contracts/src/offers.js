@@ -150,6 +150,8 @@ const storeBase = {
   department: z.string().nullable(),
   commercialCenter: z.string().nullable(),
   whatsappE164: z.string().nullable(),
+  /** Logo de la tienda; `null` o ausente = la tienda no subió logo (el frontend muestra iniciales). */
+  logoUrl: z.string().nullish(),
   /** Plantilla del mensaje de WhatsApp de la tienda; `null` o ausente = el mensaje estándar. */
   whatsappTemplate: z.string().nullish(),
 };
@@ -171,6 +173,8 @@ const offerBase = {
   publishedAt: z.string(),
   /** `null` mientras la oferta no tenga fotos: el frontend usa una imagen de relleno. */
   coverImageUrl: z.string().nullable(),
+  /** Cantidad total de fotos de la oferta (para mostrar "+N fotos" sin pedir el detalle). */
+  imagesCount: z.number().int().min(0),
 };
 
 /** Oferta en un listado (GET /offers, GET /offers/featured). */

@@ -214,3 +214,66 @@ describe('fotos', () => {
     expect(storage.put).not.toHaveBeenCalled();
   });
 });
+
+describe('alerta de bajo stock', () => {
+  function withThreshold({ threshold = 5, owned = row({ stock: 10 }) } = {}) {
+    const notifications = { notify: vi.fn(async () => {}) };
+    const repository = {
+      findOwned: vi.fn(async () => owned),
+      updateWithImages: vi.fn(async () => true),
+    };
+    const stores = {
+      getStoreByOwner: vi.fn(async () => ({
+        id: STORE,
+        isVerified: true,
+        lowStockThreshold: threshold,
+      })),
+    };
+    const service = createSellerOffersService({
+      repository,
+      catalog: { exists: async () => true },
+      stores,
+      storage: { exists: async () => true, put: async () => {} },
+      notifications,
+    });
+    return { service, notifications };
+  }
+
+  it('avisa una vez al bajar al umbral, con offerId y stock en data', async () => {
+    const { service, notifications } = withThreshold();
+    await service.update('u1', 'o1', { stock: 4 });
+    expect(notifications.notify).toHaveBeenCalledTimes(1);
+    const [userId, note] = notifications.notify.mock.calls[0];
+    expect(userId).toBe('u1');
+    expect(note.kind).toBe('offer_low_stock');
+    expect(note.data).toEqual({ offerId: 'o1', stock: 4 });
+  });
+
+  it('no repite el aviso mientras siga en el rango', async () => {
+    const { service, notifications } = withThreshold({ owned: row({ stock: 4 }) });
+    await service.update('u1', 'o1', { stock: 3 });
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it('sin umbral configurado no avisa; al llegar a 0 avisa que se agotó, no de bajo stock', async () => {
+    const none = withThreshold({ threshold: null });
+    await none.service.update('u1', 'o1', { stock: 2 });
+    expect(none.notifications.notify).not.toHaveBeenCalled();
+
+    const zero = withThreshold();
+    await zero.service.update('u1', 'o1', { stock: 0 });
+    expect(zero.notifications.notify.mock.calls.map(([, n]) => n.kind)).toEqual([
+      'offer_out_of_stock',
+    ]);
+  });
+
+  it('no avisa si el cambio no toca las existencias o la oferta no está activa', async () => {
+    const same = withThreshold({ owned: row({ stock: 3 }) });
+    await same.service.update('u1', 'o1', { priceCop: 2000000 });
+    expect(same.notifications.notify).not.toHaveBeenCalled();
+
+    const paused = withThreshold({ owned: row({ stock: 10, status: 'paused' }) });
+    await paused.service.update('u1', 'o1', { stock: 2 });
+    expect(paused.notifications.notify).not.toHaveBeenCalled();
+  });
+});

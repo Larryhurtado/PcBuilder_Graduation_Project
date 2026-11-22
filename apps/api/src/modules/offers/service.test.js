@@ -23,6 +23,8 @@ const row = (n, overrides = {}) => ({
   commercialCenter: 'C.C. Pasarela',
   whatsappE164: '+573000000001',
   coverImageKey: null,
+  imagesCount: 0,
+  logoKey: null,
   ...overrides,
 });
 
@@ -95,6 +97,7 @@ describe('offers service: search', () => {
       warrantyMonths: 12,
       publishedAt: '2026-11-11T12:00:00.000Z',
       coverImageUrl: null,
+      imagesCount: 0,
       component: { id: uuid(101), category: 'cpu', brand: 'AMD', model: '1', displayName: 'AMD 1' },
       store: {
         id: uuid(900),
@@ -102,10 +105,21 @@ describe('offers service: search', () => {
         city: 'Cali',
         department: 'Valle del Cauca',
         commercialCenter: 'C.C. Pasarela',
+        logoUrl: null,
         whatsappE164: '+573000000001',
         whatsappTemplate: null,
       },
     });
+    expect(offerListResponseSchema.safeParse({ items, nextCursor: null }).success).toBe(true);
+  });
+
+  it('trae la cantidad de fotos y el logo de la tienda (URL pública)', async () => {
+    const { service } = setup({
+      rows: [row(1, { coverImageKey: 'offers/a.jpg', imagesCount: 4, logoKey: 'logos/s/l.png' })],
+    });
+    const { items } = await service.search(query());
+    expect(items[0].imagesCount).toBe(4);
+    expect(items[0].store.logoUrl).toBe('/storage/logos/s/l.png');
     expect(offerListResponseSchema.safeParse({ items, nextCursor: null }).success).toBe(true);
   });
 

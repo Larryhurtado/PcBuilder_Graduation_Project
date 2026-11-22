@@ -1,3 +1,5 @@
+import { enteredLowStock } from './low-stock.js';
+
 /**
  * SQL del inventario del vendedor (escritura de `offers.offers` y `offers.offer_images`).
  * El nombre de cada producto sale de readmodel.component_summary (regla M-3).
@@ -181,11 +183,12 @@ export function createSellerOffersRepository(db) {
      * combinación producto + estado) se actualiza; si no, se crea. Todo o nada.
      * @returns {{ created: number, updated: number, soldOut: { offerId: string, displayName: string }[] }}
      */
-    async importRows(storeId, rows) {
+    async importRows(storeId, rows, lowStockThreshold = null) {
       return db.transaction(async (tx) => {
         let created = 0;
         let updated = 0;
         const soldOut = [];
+        const lowStock = [];
         for (const row of rows) {
           const { rows: existing } = await tx.query(
             `SELECT o.id, o.stock, o.status::text AS status, cs.display_name
@@ -213,6 +216,15 @@ export function createSellerOffersRepository(db) {
             updated++;
             if (row.stock === 0 && existing[0].stock !== 0 && row.status === 'active') {
               soldOut.push({ offerId: existing[0].id, displayName: existing[0].displayName });
+            } else if (
+              row.status === 'active' &&
+              enteredLowStock(existing[0].stock, row.stock, lowStockThreshold)
+            ) {
+              lowStock.push({
+                offerId: existing[0].id,
+                displayName: existing[0].displayName,
+                stock: row.stock,
+              });
             }
           } else {
             const { rows: made } = await tx.query(
@@ -237,7 +249,7 @@ export function createSellerOffersRepository(db) {
               soldOut.push({ offerId: made[0].id, displayName: null });
           }
         }
-        return { created, updated, soldOut };
+        return { created, updated, soldOut, lowStock };
       });
     },
   };

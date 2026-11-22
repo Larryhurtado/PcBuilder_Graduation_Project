@@ -11,7 +11,7 @@ const LIST_COLUMNS = `
   po.published_at::text AS published_at_raw,
   po.component_id, po.category, po.brand, po.model, po.display_name,
   po.store_id, po.store_name, po.city, po.department, po.commercial_center,
-  po.whatsapp_e164, po.whatsapp_template, po.cover_image_key`;
+  po.whatsapp_e164, po.whatsapp_template, po.cover_image_key, po.images_count, po.logo_key`;
 
 const ORDER_BY = {
   price_asc: 'po.price_cop ASC, po.offer_id ASC',

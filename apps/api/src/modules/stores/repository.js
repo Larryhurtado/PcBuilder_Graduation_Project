@@ -1,7 +1,7 @@
 import { escapeLike } from '../../kernel/sql.js';
 
 const COLUMNS = `id, legal_name, trade_name, nit, description, logo_key, whatsapp_e164, department,
-  contact_email, website, whatsapp_template, catalog_paused,
+  contact_email, website, whatsapp_template, catalog_paused, low_stock_threshold,
   city, address, commercial_center, latitude, longitude, opening_hours, is_verified`;
 
 /**
@@ -35,6 +35,7 @@ const UPDATABLE = {
   website: 'website',
   whatsappTemplate: 'whatsapp_template',
   catalogPaused: 'catalog_paused',
+  lowStockThreshold: 'low_stock_threshold',
   logoKey: 'logo_key',
 };
 

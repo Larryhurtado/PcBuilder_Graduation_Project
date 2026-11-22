@@ -3,6 +3,7 @@ import { MAX_IMPORT_ROWS, importRowSchema, inventoryCsvColumns } from '@hw/contr
 import { AppError } from '../../kernel/errors.js';
 import { EXTENSIONS, UPLOAD_NAME, isValidImage } from '../../kernel/images.js';
 import { parseCsv, toCsv } from './csv.js';
+import { enteredLowStock } from './low-stock.js';
 
 const iso = (value) => new Date(value).toISOString();
 
@@ -57,6 +58,15 @@ export function createSellerOffersService({ repository, catalog, stores, storage
       title: `Oferta agotada${displayName ? `: ${displayName}` : ''}`,
       body: 'Las existencias llegaron a 0, así que la oferta se ocultó del catálogo. Actualiza el stock para volver a mostrarla.',
       data: { offerId },
+    });
+  }
+  /** Avisa al vendedor que una oferta bajó al umbral de bajo stock que configuró en su tienda. */
+  async function notifyLowStock(userId, offerId, displayName, stock) {
+    await notifications?.notify(userId, {
+      kind: 'offer_low_stock',
+      title: `Poco stock${displayName ? `: ${displayName}` : ''}`,
+      body: `Quedan ${stock} ${stock === 1 ? 'unidad' : 'unidades'}. Repón las existencias para no quedarte sin esta oferta.`,
+      data: { offerId, stock },
     });
   }
   async function requireStore(userId, { verified }) {
@@ -133,6 +143,12 @@ export function createSellerOffersService({ repository, catalog, stores, storage
       if (!(await repository.updateWithImages(offerId, store.id, patch))) throw notFound();
       if (patch.stock === 0 && current.stock !== 0 && current.status === 'active') {
         await notifySoldOut(userId, offerId, current.displayName);
+      } else if (
+        current.status === 'active' &&
+        Object.hasOwn(patch, 'stock') &&
+        enteredLowStock(current.stock, patch.stock, store.lowStockThreshold)
+      ) {
+        await notifyLowStock(userId, offerId, current.displayName, patch.stock);
       }
       return loadOwned(offerId, store.id);
     },
@@ -266,9 +282,12 @@ export function createSellerOffersService({ repository, catalog, stores, storage
         const updated = rows.filter((r) => live.has(`${r.componentId}:${r.condition}`)).length;
         return { dryRun: true, total: rows.length, created: rows.length - updated, updated };
       }
-      const result = await repository.importRows(store.id, rows);
+      const result = await repository.importRows(store.id, rows, store.lowStockThreshold);
       for (const sold of result.soldOut) {
         await notifySoldOut(userId, sold.offerId, sold.displayName);
+      }
+      for (const low of result.lowStock ?? []) {
+        await notifyLowStock(userId, low.offerId, low.displayName, low.stock);
       }
       return {
         dryRun: false,

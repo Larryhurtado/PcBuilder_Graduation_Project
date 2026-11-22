@@ -307,12 +307,15 @@ Las formas de petición y respuesta están **[Propuestas]** hasta que Erick publ
   "warrantyMonths": 12,
   "publishedAt": "2026-11-10T15:04:05Z",
   "coverImageUrl": null,
+  "imagesCount": 0,
   "component": { "id": "uuid", "category": "cpu", "brand": "AMD", "model": "7600",
                  "displayName": "AMD Ryzen 5 7600", "specs": { "socket": "AM5", "tdpW": 65, "memoryTypes": ["DDR5"] } },
   "store": { "id": "uuid", "name": "TecnoPasarela Cali", "city": "Cali", "department": "Valle del Cauca",
-             "commercialCenter": "C.C. Pasarela", "whatsappE164": "+573000000001" }
+             "commercialCenter": "C.C. Pasarela", "whatsappE164": "+573000000001", "logoUrl": null }
 }
 ```
+
+**`imagesCount`** (entero, 0 o más) es el total de fotos de la oferta, para mostrar "+N fotos" sin pedir el detalle (`coverImageUrl` sigue siendo la primera). **`store.logoUrl`** es el logo de la tienda (URL lista para usar) o `null` si no subió uno (mostrar iniciales). Ambos salen en `GET /offers`, `GET /offers/featured` y `GET /offers/{id}`.
 
 `GET /offers/{id}` añade `description`, `images` y, en `store`, `address`, `latitude`, `longitude`.
 
@@ -434,6 +437,7 @@ Un componente inexistente da `404 COMPONENT_NOT_FOUND` (con `details.componentId
 - **`whatsappTemplate`:** hasta 300 caracteres; puede llevar `{producto}`, `{precio}` y `{plataforma}` (cualquier otro marcador entre llaves da `422`). **Viaja en cada oferta** (`offer.store.whatsappTemplate`, `null` si la tienda no tiene plantilla: usar el mensaje estándar) y en el perfil público.
 - **`contactEmail`** (correo, se guarda en minúsculas) y **`website`** (debe empezar por `http://` o `https://`): visibles en el perfil público.
 - **`catalogPaused: true`** pausa **todo el catálogo**: ninguna oferta de la tienda aparece en el catálogo, en la ficha ni en el conteo del directorio, **sin cambiar el estado de cada oferta**; al volver a `false` cada una queda como estaba (las que ya estaban pausadas siguen pausadas). El vendedor sigue viendo su inventario completo.
+- **`lowStockThreshold`:** entero de 1 a 1000, o `null` = sin alerta (también viene en `GET /seller/store`). Cuando una oferta **activa con control de existencias** baja a ese número o menos **sin llegar a 0** (al editarla o al importar un CSV), el vendedor recibe una notificación `offer_low_stock` con `data.offerId` y `data.stock`. Sale **una sola vez**: mientras siga en el rango no se repite; si se repone por encima del umbral y vuelve a bajar, avisa otra vez. Llegar a 0 sigue siendo el aviso de agotada. Crear una oferta con poco stock no avisa. Solo dentro de la plataforma (no hay WhatsApp).
 - **Logo** (no exige verificación): `POST /seller/store/logo/presign` `{ fileName, mimeType, sizeBytes }` → `{ uploadUrl, storageKey }`; `PUT` del archivo crudo a `uploadUrl` (JPG o PNG, hasta 5 MB, `FILE_REJECTED` si no lo es de verdad); luego `PATCH /seller/store { logoKey: storageKey }` y la tienda devuelve `logoUrl`. Otro `logoKey` reemplaza al anterior (se borra del almacenamiento) y `logoKey: null` lo quita. Un logo que no se subió o es de otra tienda da `422`.
 - **`GET /support`** (público): `{ whatsappE164 }` con el número de soporte de la plataforma, `null` si no está configurado (variable `SUPPORT_WHATSAPP_E164`).
 
@@ -446,7 +450,7 @@ Un componente inexistente da `404 COMPONENT_NOT_FOUND` (con `details.componentId
 *Notificaciones (la campana, solo vendedores):*
 - `GET /seller/notifications?unread=true&limit=20` → `{ items: [{ id, kind, title, body, data, createdAt, read }], unreadCount }`, de la más reciente a la más antigua.
 - `POST /seller/notifications/{id}/read` y `POST /seller/notifications/read-all` → `204`. Una notificación de otra persona da `404`.
-- `kind` hoy: `offer_out_of_stock` (`data.offerId`) y `store_approved` (`data.storeId`, que deja `npm run dev:approve-store`). No hay envío por correo todavía.
+- `kind` hoy: `offer_out_of_stock` (`data.offerId`), `offer_low_stock` (`data.offerId`, `data.stock`) y `store_approved` (`data.storeId`, que deja `npm run dev:approve-store`). No hay envío por correo todavía.
 
 *Métricas:*
 - **`GET /seller/analytics/summary`** ahora trae `previous: { from, to, totals: { views, whatsappClicks } }`, el periodo inmediatamente anterior y de la misma duración, así que no hace falta la segunda llamada; y `totals.draftOffers`.

@@ -388,6 +388,7 @@ export const offers = listings.map(([store, key, priceCop, condition, warrantyMo
     warrantyMonths,
     publishedAt: new Date(newest - index * 3_600_000).toISOString(),
     coverImageUrl: null,
+    imagesCount: 0,
     component: { id: componentIds[key], category, brand, model, displayName, specs },
     store: storeSummary(store),
   };
