@@ -1,7 +1,7 @@
-import { authResponseSchema, convertResponseSchema } from '@hw/contracts';
+import { authResponseSchema, convertResponseSchema, meResponseSchema } from '@hw/contracts';
 import { apiFetch } from '../api/client.js';
 import { refreshSession } from './refresh.js';
-import { resetSessionStore, setAuthenticated, setGuest } from './store.js';
+import { getAccessToken, resetSessionStore, setAuthenticated, setGuest } from './store.js';
 
 let bootstrapPromise = null;
 
@@ -53,6 +53,36 @@ export async function convertToSeller(data) {
   );
   setAuthenticated(auth);
   return { user: auth.user, store };
+}
+
+/**
+ * Cambia el nombre de la cuenta (PATCH /me) y actualiza el usuario de la sesión en memoria.
+ * @param {{ fullName: string }} data
+ */
+export async function updateProfile(data) {
+  const { user } = meResponseSchema.parse(await apiFetch('/me', { method: 'PATCH', body: data }));
+  setAuthenticated({ accessToken: getAccessToken(), user });
+  return user;
+}
+
+/**
+ * Cambia la contraseña (POST /me/password). Un 401 INVALID_CREDENTIALS significa que la actual no
+ * coincide: no es una sesión vencida y no renueva el token.
+ * @param {{ currentPassword: string, newPassword: string }} data
+ */
+export async function changePassword(data) {
+  await apiFetch('/me/password', { method: 'POST', body: data });
+}
+
+/**
+ * Elimina la cuenta (DELETE /me, pide la contraseña como confirmación) y cierra la sesión local.
+ * Solo las cuentas de comprador: a las de vendedor la API responde 403 ROLE_FORBIDDEN.
+ * @param {{ password: string }} data
+ */
+export async function deleteAccount(data) {
+  await apiFetch('/me', { method: 'DELETE', body: data });
+  bootstrapPromise = Promise.resolve(false);
+  setGuest();
 }
 
 /** Cierra la sesión: pide al servidor borrar la cookie y olvida el token. Nunca falla hacia afuera. */

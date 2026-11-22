@@ -110,33 +110,161 @@ describe('Mi cuenta: menú', () => {
   });
 });
 
-describe('Mi cuenta: lo que depende del backend se ve deshabilitado', () => {
-  it('la edición del perfil está deshabilitada como "Próximamente"', async () => {
+describe('Mi cuenta: editar el nombre', () => {
+  it('guarda el nuevo nombre y lo muestra en el perfil', async () => {
+    const user = userEvent.setup();
     await open();
-    expect(screen.getByLabelText('Nombre y apellido')).toBeDisabled();
+    const save = screen.getByRole('button', { name: /Guardar cambios/ });
+    expect(save).toBeDisabled(); // sin cambios no hay nada que guardar
+    const input = screen.getByLabelText('Nombre y apellido');
+    await user.clear(input);
+    await user.type(input, 'Camila Pérez');
+    await user.click(save);
+    expect(await screen.findByText('Guardamos tus datos.')).toBeInTheDocument();
+    const card = within(screen.getByRole('complementary', { name: 'Perfil' }));
+    expect(card.getByText('Camila Pérez')).toBeInTheDocument();
+  });
+
+  it('un nombre demasiado corto no se envía', async () => {
+    const user = userEvent.setup();
+    await open();
+    const input = screen.getByLabelText('Nombre y apellido');
+    await user.clear(input);
+    await user.type(input, 'C');
+    await user.click(screen.getByRole('button', { name: /Guardar cambios/ }));
+    expect(await screen.findByText(/entre 2 y 120 caracteres/)).toBeInTheDocument();
+  });
+
+  it('si el servidor falla muestra el error y deja editar de nuevo', async () => {
+    server.use(http.patch(route('/me'), error500));
+    const user = userEvent.setup();
+    await open();
+    await user.type(screen.getByLabelText('Nombre y apellido'), ' Z');
+    await user.click(screen.getByRole('button', { name: /Guardar cambios/ }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Guardar cambios/ })).toBeEnabled();
+  });
+
+  it('el correo es de solo lectura y la ciudad y las alertas siguen como próximamente', async () => {
+    await open();
+    expect(screen.getByLabelText('Correo electrónico')).toBeDisabled();
     expect(screen.getByLabelText('Ciudad preferida')).toBeDisabled();
     expect(screen.getByRole('switch', { name: 'Alertas de precio' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Guardar cambios/ })).toBeDisabled();
-    expect(screen.getAllByText('Edición próximamente')).toHaveLength(2);
+    expect(screen.getAllByText('Próximamente').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('Mi cuenta: cambiar la contraseña', () => {
+  const fill = async (user, current, next, confirm = next) => {
+    await user.type(screen.getByLabelText('Contraseña actual'), current);
+    await user.type(screen.getByLabelText('Nueva contraseña'), next);
+    await user.type(screen.getByLabelText('Confirmar nueva contraseña'), confirm);
+    await user.click(screen.getByRole('button', { name: /Actualizar contraseña/ }));
+  };
+
+  it('cambia la contraseña y limpia el formulario', async () => {
+    const user = userEvent.setup();
+    await open();
+    await fill(user, buyer.password, 'Nueva12345');
+    expect(await screen.findByText('Actualizamos tu contraseña.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Contraseña actual')).toHaveValue('');
   });
 
-  it('el cambio de contraseña está deshabilitado y recuerda las reglas', async () => {
+  it('una contraseña actual incorrecta se avisa en su campo y no cierra la sesión', async () => {
+    const user = userEvent.setup();
     await open();
-    expect(screen.getByLabelText('Contraseña actual')).toBeDisabled();
-    expect(screen.getByLabelText('Nueva contraseña')).toBeDisabled();
-    expect(screen.getByLabelText('Confirmar nueva contraseña')).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Actualizar contraseña/ })).toBeDisabled();
-    expect(screen.getByText(/Entre 8 y 72 caracteres/)).toBeInTheDocument();
+    await fill(user, 'Equivocada1', 'Nueva12345');
+    expect(await screen.findByText('La contraseña actual no es correcta.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Mi cuenta' })).toBeInTheDocument();
   });
 
-  it('eliminar la cuenta está deshabilitado y enlaza la política de privacidad', async () => {
+  it('valida la nueva contraseña y la confirmación antes de enviar', async () => {
+    const user = userEvent.setup();
     await open();
-    const zone = within(screen.getByRole('region', { name: 'Eliminar cuenta' }));
-    expect(zone.getByRole('button', { name: /Eliminar mi cuenta/ })).toBeDisabled();
-    expect(zone.getByRole('link', { name: 'Política de Privacidad' })).toHaveAttribute(
+    await fill(user, buyer.password, 'corta', 'otra');
+    expect(await screen.findByText(/entre 8 y 72 caracteres, con una letra/)).toBeInTheDocument();
+    expect(screen.getByText('Las contraseñas no coinciden.')).toBeInTheDocument();
+  });
+
+  it('pide la contraseña actual', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(screen.getByRole('button', { name: /Actualizar contraseña/ }));
+    expect(await screen.findByText('Escribe tu contraseña actual.')).toBeInTheDocument();
+  });
+
+  it('un límite de intentos se muestra como aviso del formulario', async () => {
+    server.use(
+      http.post(route('/me/password'), () =>
+        HttpResponse.json(
+          { code: 'RATE_LIMITED', message: 'x', details: null, requestId: 'r' },
+          { status: 429 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    await open();
+    await fill(user, buyer.password, 'Nueva12345');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+});
+
+describe('Mi cuenta: eliminar la cuenta', () => {
+  const zone = () => within(screen.getByRole('region', { name: 'Eliminar cuenta' }));
+  const confirmDialog = () => within(screen.getByRole('dialog'));
+  const askToDelete = async (user, password) => {
+    await user.click(zone().getByRole('button', { name: /Eliminar mi cuenta/ }));
+    if (password) await user.type(confirmDialog().getByLabelText('Contraseña'), password);
+    await user.click(confirmDialog().getByRole('button', { name: 'Eliminar mi cuenta' }));
+  };
+
+  it('enlaza la política de privacidad', async () => {
+    await open();
+    expect(zone().getByRole('link', { name: 'Política de Privacidad' })).toHaveAttribute(
       'href',
       '/privacidad',
     );
+  });
+
+  it('pide la contraseña, elimina la cuenta y lleva al inicio como visitante', async () => {
+    const user = userEvent.setup();
+    const { router } = await open();
+    await askToDelete(user, buyer.password);
+    expect(await screen.findByText('Eliminamos tu cuenta.')).toBeInTheDocument();
+    expect(location(router)).toBe('/');
+    expect(screen.getAllByRole('link', { name: 'Ingresar' }).length).toBeGreaterThan(0);
+  });
+
+  it('con la contraseña incorrecta avisa y conserva la cuenta', async () => {
+    const user = userEvent.setup();
+    await open();
+    await askToDelete(user, 'Equivocada1');
+    expect(await screen.findByText('La contraseña no es correcta.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Mi cuenta' })).toBeInTheDocument();
+  });
+
+  it('una cuenta de vendedor se redirige a soporte', async () => {
+    const user = userEvent.setup();
+    await open(seller);
+    await askToDelete(user, seller.password);
+    expect(
+      await screen.findByText('Las cuentas de vendedor se eliminan por medio de soporte.'),
+    ).toBeInTheDocument();
+  });
+
+  it('sin escribir la contraseña no envía nada', async () => {
+    const user = userEvent.setup();
+    await open();
+    await askToDelete(user, '');
+    expect(await screen.findByText('Escribe tu contraseña para confirmar.')).toBeInTheDocument();
+  });
+
+  it('cancelar cierra la confirmación sin tocar la cuenta', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(zone().getByRole('button', { name: /Eliminar mi cuenta/ }));
+    await user.click(confirmDialog().getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });
 

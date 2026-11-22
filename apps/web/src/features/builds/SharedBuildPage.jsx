@@ -28,6 +28,8 @@ const SLOT_STATUS = {
   [STATUS.OK]: { label: 'Compatible', icon: 'check_circle', tone: 'text-compatible' },
   [STATUS.UNKNOWN]: { label: 'No verificable', icon: 'help', tone: 'text-unverifiable' },
   [STATUS.FAIL]: { label: 'Incompatible', icon: 'error', tone: 'text-incompatible' },
+  // Una pieza sola (sin otras con las que compararla) no tiene reglas que verificar
+  none: { label: 'Sin reglas por verificar', icon: 'help', tone: 'text-outline' },
 };
 
 function Stat({ icon, label, value, hint, tone = 'text-primary' }) {
