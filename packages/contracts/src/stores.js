@@ -110,6 +110,8 @@ export const updateStoreBodySchema = z
     website: website.nullable(),
     /** `true` pausa todo el catálogo de la tienda; al reanudarlo cada oferta conserva su estado. */
     catalogPaused: z.boolean(),
+    /** Avisa cuando una oferta con control de existencias baja a este número o menos; `null` = sin alerta. */
+    lowStockThreshold: z.number().int().min(1).max(1000).nullable(),
     /** Clave del logo ya subido (paso 2 de la subida); `null` lo quita. */
     logoKey: z.string().max(300).nullable(),
   })
@@ -136,6 +138,7 @@ export const storeSchema = z.object({
   contactEmail: z.string().nullish(),
   website: z.string().nullish(),
   catalogPaused: z.boolean().optional(),
+  lowStockThreshold: z.number().int().nullish(),
   isVerified: z.boolean(),
 });
 

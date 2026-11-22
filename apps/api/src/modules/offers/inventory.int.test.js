@@ -3,6 +3,9 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  featuredOffersResponseSchema,
+  offerDetailSchema,
+  offerListResponseSchema,
   importResponseSchema,
   notificationsResponseSchema,
   sellerOfferSchema,
@@ -66,7 +69,7 @@ describe.skipIf(!url)('inventario del vendedor (PostgreSQL)', () => {
     });
     comps = (
       await db.query(
-        "SELECT id FROM catalog.components WHERE status = 'active' ORDER BY display_name LIMIT 6",
+        "SELECT id FROM catalog.components WHERE status = 'active' ORDER BY display_name LIMIT 8",
       )
     ).rows.map((r) => r.id);
     seller = await newSeller('a', true);
@@ -226,6 +229,107 @@ describe.skipIf(!url)('inventario del vendedor (PostgreSQL)', () => {
       expect(
         (await patch(seller, `/seller/offers/${offerId}`, { stock: null })).body.offer.stock,
       ).toBeNull();
+    });
+  });
+
+  describe('bajo stock y datos extra en los listados', () => {
+    let offerId;
+    const lowNotes = async () =>
+      (await get(seller, '/seller/notifications?limit=50')).body.items.filter(
+        (n) => n.kind === 'offer_low_stock' && n.data.offerId === offerId,
+      );
+
+    it('el umbral se guarda con PATCH /seller/store, se valida y se puede quitar', async () => {
+      const setThreshold = (value) => patch(seller, '/seller/store', { lowStockThreshold: value });
+      for (const bad of [0, -1, 1001, 2.5, 'x']) {
+        expect((await setThreshold(bad)).status, String(bad)).toBe(422);
+      }
+      const ok = await setThreshold(5);
+      expect(ok.status).toBe(200);
+      expect(ok.body.store.lowStockThreshold).toBe(5);
+      expect((await get(seller, '/seller/store')).body.store.lowStockThreshold).toBe(5);
+    });
+
+    it('avisa una sola vez al bajar al umbral, con offerId y stock; al reponer y volver a bajar, otra vez', async () => {
+      const made = await post(seller, '/seller/offers', {
+        componentId: comps[6],
+        priceCop: 900000,
+        condition: 'new',
+        stock: 20,
+      });
+      offerId = made.body.offer.offerId;
+      expect(await lowNotes()).toHaveLength(0); // crear no avisa
+
+      await patch(seller, `/seller/offers/${offerId}`, { stock: 5 });
+      let notes = await lowNotes();
+      expect(notes).toHaveLength(1);
+      expect(notes[0].data).toEqual({ offerId, stock: 5 });
+      notificationsResponseSchema.parse((await get(seller, '/seller/notifications')).body);
+
+      await patch(seller, `/seller/offers/${offerId}`, { stock: 3 }); // sigue en el rango
+      expect(await lowNotes()).toHaveLength(1);
+
+      await patch(seller, `/seller/offers/${offerId}`, { stock: 0 }); // agotada: otro aviso, no este
+      expect(await lowNotes()).toHaveLength(1);
+
+      await patch(seller, `/seller/offers/${offerId}`, { stock: 50 }); // repuesta
+      await patch(seller, `/seller/offers/${offerId}`, { stock: 4 });
+      expect(await lowNotes()).toHaveLength(2);
+    });
+
+    it('sin umbral (null) no hay aviso de bajo stock', async () => {
+      expect(
+        (await patch(seller, '/seller/store', { lowStockThreshold: null })).body.store
+          .lowStockThreshold,
+      ).toBeNull();
+      await patch(seller, `/seller/offers/${offerId}`, { stock: 50 });
+      await patch(seller, `/seller/offers/${offerId}`, { stock: 2 });
+      expect(await lowNotes()).toHaveLength(2);
+    });
+
+    it('el CSV avisa al bajar al umbral', async () => {
+      await patch(seller, '/seller/store', { lowStockThreshold: 10 });
+      await patch(seller, `/seller/offers/${offerId}`, { stock: 100 });
+      const header = 'componentId,condition,priceCop,stock,status\n';
+      const res = await csvPost(seller, `${header}${comps[6]},new,900000,8,active\n`);
+      expect(res.status).toBe(200);
+      expect(await lowNotes()).toHaveLength(3);
+    });
+
+    it('los listados traen imagesCount y el logo de la tienda (null si no hay)', async () => {
+      const find = async () => {
+        const list = await request(app).get(`/api/v1/offers?storeId=${seller.storeId}&limit=50`);
+        if (list.status !== 200) throw new Error(JSON.stringify(list.body));
+        offersCheck(list.body);
+        return list.body.items.find((o) => o.offerId === offerId);
+      };
+      const offersCheck = (body) => offerListResponseSchema.parse(body);
+
+      await patch(seller, `/seller/offers/${offerId}`, { stock: null });
+      const bare = await find();
+      expect(bare.imagesCount).toBe(0);
+      expect(bare.store.logoUrl).toBeNull();
+
+      await db.query(
+        `INSERT INTO offers.offer_images (offer_id, storage_key, position) VALUES ($1, 'offers/x/a.jpg', 1), ($1, 'offers/x/b.jpg', 2), ($1, 'offers/x/c.jpg', 3)`,
+        [offerId],
+      );
+      await db.query('UPDATE stores.stores SET logo_key = $2 WHERE id = $1', [
+        seller.storeId,
+        `logos/${seller.storeId}/logo.png`,
+      ]);
+      const full = await find();
+      expect(full.imagesCount).toBe(3);
+      expect(full.coverImageUrl).toBe('/storage/offers/x/a.jpg');
+      expect(full.store.logoUrl).toBe(`/storage/logos/${seller.storeId}/logo.png`);
+
+      const detail = await request(app).get(`/api/v1/offers/${offerId}`);
+      offerDetailSchema.parse(detail.body.offer ?? detail.body);
+      expect((detail.body.offer ?? detail.body).imagesCount).toBe(3);
+      expect((detail.body.offer ?? detail.body).store.logoUrl).toBe(full.store.logoUrl);
+
+      const featured = await request(app).get('/api/v1/offers/featured');
+      featuredOffersResponseSchema.parse(featured.body);
     });
   });
 

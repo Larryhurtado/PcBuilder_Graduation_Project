@@ -121,9 +121,13 @@ describe('perfil y verificación', () => {
     expect(verification.getStatus).toHaveBeenCalledWith('s1');
   });
 
-  it('getStoreByOwner expone solo id y si está verificado', async () => {
+  it('getStoreByOwner expone solo id, si está verificado y el umbral de bajo stock', async () => {
     const { service } = setup({ existing: { ...ROW, isVerified: true } });
-    expect(await service.getStoreByOwner('u1')).toEqual({ id: 's1', isVerified: true });
+    expect(await service.getStoreByOwner('u1')).toEqual({
+      id: 's1',
+      isVerified: true,
+      lowStockThreshold: null,
+    });
     expect(await setup({ existing: null }).service.getStoreByOwner('u1')).toBeNull();
   });
 });

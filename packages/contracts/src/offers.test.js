@@ -97,6 +97,7 @@ const item = {
   warrantyMonths: 12,
   publishedAt: '2026-11-10T15:04:05.000Z',
   coverImageUrl: null,
+  imagesCount: 0,
   component: {
     id: ID,
     category: 'cpu',
@@ -123,6 +124,19 @@ describe('esquemas de respuesta', () => {
     expect(offerListResponseSchema.safeParse({ items: [item], nextCursor: 'abc' }).success).toBe(
       true,
     );
+  });
+
+  it('el listado exige imagesCount (entero, 0 o más) y acepta el logo de la tienda o null', () => {
+    const parse = (i) =>
+      offerListResponseSchema.safeParse({ items: [i], nextCursor: null }).success;
+    const { imagesCount: _omit, ...without } = item;
+    expect(parse(without)).toBe(false);
+    expect(parse({ ...item, imagesCount: -1 })).toBe(false);
+    expect(parse({ ...item, imagesCount: 3 })).toBe(true);
+    expect(parse({ ...item, store: { ...item.store, logoUrl: 'https://cdn.test/l.png' } })).toBe(
+      true,
+    );
+    expect(parse({ ...item, store: { ...item.store, logoUrl: null } })).toBe(true);
   });
 
   it('el listado rechaza campos extra (no se filtran columnas internas)', () => {

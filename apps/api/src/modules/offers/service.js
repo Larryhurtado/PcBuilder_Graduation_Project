@@ -5,10 +5,11 @@ import { usesCityFirst } from './repository.js';
 /** Dirección pública de una foto. Mientras no existan fotos reales, la imagen de relleno la pone el frontend. */
 const defaultImageUrl = (key) => (key ? `/storage/${key}` : null);
 
-function toStore(row) {
+function toStore(row, imageUrl) {
   return {
     id: row.storeId,
     name: row.storeName,
+    logoUrl: imageUrl(row.logoKey),
     city: row.city ?? null,
     department: row.department ?? null,
     commercialCenter: row.commercialCenter ?? null,
@@ -33,8 +34,9 @@ function toListItem(row, componentsById, imageUrl) {
     warrantyMonths: row.warrantyMonths,
     publishedAt: new Date(row.publishedAt).toISOString(),
     coverImageUrl: imageUrl(row.coverImageKey),
+    imagesCount: row.imagesCount ?? 0,
     component,
-    store: toStore(row),
+    store: toStore(row, imageUrl),
   };
 }
 

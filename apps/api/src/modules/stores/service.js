@@ -24,6 +24,7 @@ export function toStore(row, imageUrl = defaultImageUrl) {
     contactEmail: row.contactEmail ?? null,
     website: row.website ?? null,
     catalogPaused: row.catalogPaused ?? false,
+    lowStockThreshold: row.lowStockThreshold ?? null,
     isVerified: row.isVerified,
   };
 }
@@ -169,7 +170,13 @@ export function createStoresService({
     /** Para otros módulos: el comercio del vendedor con el dato que importa para publicar. */
     async getStoreByOwner(userId) {
       const store = await repository.findByOwner(userId);
-      return store ? { id: store.id, isVerified: store.isVerified } : null;
+      return store
+        ? {
+            id: store.id,
+            isVerified: store.isVerified,
+            lowStockThreshold: store.lowStockThreshold ?? null,
+          }
+        : null;
     },
   };
 }
