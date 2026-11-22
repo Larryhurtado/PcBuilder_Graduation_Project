@@ -13,6 +13,10 @@ export function createCompatModule({ catalog, rateLimitOptions }) {
   const service = createCompatService({ catalog });
   return {
     router: createCompatRouter({ service, rateLimitOptions }),
-    facade: { validate: service.validate, constraints: service.constraints },
+    facade: {
+      validate: service.validate,
+      validateMany: service.validateMany,
+      constraints: service.constraints,
+    },
   };
 }

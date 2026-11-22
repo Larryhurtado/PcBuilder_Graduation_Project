@@ -71,6 +71,7 @@ describe('getSellerSummary', () => {
       whatsappClicks: 3,
       activeOffers: 4,
       pausedOffers: 2,
+      draftOffers: 0,
     });
   });
 

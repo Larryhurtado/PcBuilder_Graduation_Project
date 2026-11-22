@@ -28,7 +28,11 @@ describe('GET /offers', () => {
     const s = service();
     const res = await request(appWith(s)).get('/api/v1/offers');
     expect(res.status).toBe(200);
-    expect(s.search).toHaveBeenCalledWith({ sort: 'newest', limit: 20, includeSpecs: false });
+    // sin sesión no hay ciudad preferida
+    expect(s.search).toHaveBeenCalledWith(
+      { sort: 'newest', limit: 20, includeSpecs: false },
+      { preferredCity: undefined },
+    );
   });
 
   it('convierte los parámetros: números, includeSpecs y listas', async () => {
@@ -36,17 +40,20 @@ describe('GET /offers', () => {
     await request(appWith(s)).get(
       '/api/v1/offers?category=motherboard&minPrice=100000&maxPrice=900000&sort=price_asc&limit=5&includeSpecs=true&socket=AM5&form_factor=ATX,Micro%20ATX&condition=new',
     );
-    expect(s.search).toHaveBeenCalledWith({
-      category: 'motherboard',
-      minPrice: 100000,
-      maxPrice: 900000,
-      sort: 'price_asc',
-      limit: 5,
-      includeSpecs: true,
-      socket: ['AM5'],
-      form_factor: ['ATX', 'Micro ATX'],
-      condition: 'new',
-    });
+    expect(s.search).toHaveBeenCalledWith(
+      {
+        category: 'motherboard',
+        minPrice: 100000,
+        maxPrice: 900000,
+        sort: 'price_asc',
+        limit: 5,
+        includeSpecs: true,
+        socket: ['AM5'],
+        form_factor: ['ATX', 'Micro ATX'],
+        condition: 'new',
+      },
+      { preferredCity: undefined },
+    );
   });
 
   it('acepta un parámetro repetido como lista', async () => {

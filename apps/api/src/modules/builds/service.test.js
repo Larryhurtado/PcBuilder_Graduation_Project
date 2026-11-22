@@ -52,11 +52,18 @@ function setup({ incompatible = 0, rows = {}, storedItems } = {}) {
         ],
     ),
     listByUser: vi.fn(async () => [{ ...buildRow(), totalPriceCop: 1000000, itemCount: 2 }]),
+    findItemsForBuilds: vi.fn(async () => [
+      { buildId: 'b1', category: 'cpu', componentId: CPU },
+      { buildId: 'b1', category: 'motherboard', componentId: MB },
+    ]),
     listWishlist: vi.fn(async () => []),
     addToWishlist: vi.fn(async () => {}),
     removeFromWishlist: vi.fn(async () => {}),
   };
   const compat = {
+    validateMany: vi.fn(async (lists) =>
+      lists.map((items) => ({ ...evaluation(incompatible), items: items.map(summaryOf) })),
+    ),
     validate: vi.fn(async (items) => ({
       ...evaluation(incompatible),
       items: items.map(summaryOf),
@@ -208,6 +215,12 @@ describe('abrir, listar, actualizar, borrar y clonar', () => {
         itemCount: 2,
         createdAt: NOW.toISOString(),
         updatedAt: NOW.toISOString(),
+        summary: { incompatible: 0, unknown: 0, ok: 1 },
+        recommendedPsuW: 400,
+        parts: [
+          { category: 'cpu', displayName: 'Pieza cpu' },
+          { category: 'motherboard', displayName: 'Pieza motherboard' },
+        ],
       },
     ]);
   });

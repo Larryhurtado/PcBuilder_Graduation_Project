@@ -95,6 +95,14 @@ export function buildApproveStoreSql(quotedEmail) {
            is_verified = true,
            updated_at = now()
      WHERE owner_user_id = ${owner};
+    INSERT INTO notifications.inbox (user_id, kind, title, body, data)
+    SELECT s.owner_user_id, 'store_approved', 'Tu negocio fue verificado',
+           'Ya puedes publicar productos y tu tienda aparece en el directorio.',
+           jsonb_build_object('storeId', s.id)
+      FROM stores.stores s
+     WHERE s.owner_user_id = ${owner}
+       AND NOT EXISTS (SELECT 1 FROM notifications.inbox n
+                        WHERE n.user_id = s.owner_user_id AND n.kind = 'store_approved');
     SELECT trade_name FROM stores.stores s
       JOIN verification.requests r ON r.store_id = s.id AND r.status = 'approved'
      WHERE s.owner_user_id = ${owner};`;

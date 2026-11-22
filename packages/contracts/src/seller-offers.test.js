@@ -17,6 +17,9 @@ describe('createOfferBodySchema', () => {
       warrantyMonths: 0,
       description: null,
       imageKeys: [],
+      stock: null,
+      sku: null,
+      draft: false,
     });
   });
 

@@ -26,7 +26,7 @@ describe('seller offers repository', () => {
     expect(id).toBe('o1');
     const sqls = db.calls.map((c) => c.sql);
     expect(sqls[0]).toContain('INSERT INTO offers.offers');
-    expect(db.calls[0].params).toEqual(['s1', 'c1', 100, 'used', 3, null]);
+    expect(db.calls[0].params).toEqual(['s1', 'c1', 100, 'used', 3, null, null, null, 'active']);
     expect(sqls[1]).toContain('DELETE FROM offers.offer_images');
     expect(db.calls[2].params).toEqual(['o1', 'offers/s1/a.jpg', 1]);
     expect(db.calls[3].params).toEqual(['o1', 'offers/s1/b.png', 2]);
@@ -93,6 +93,7 @@ describe('seller offers repository', () => {
     expect(await createSellerOffersRepository(db).countByStatus('s1')).toEqual({
       active: 0,
       paused: 3,
+      draft: 0,
     });
   });
 });

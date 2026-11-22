@@ -46,6 +46,33 @@ export function createCompatService({ catalog }) {
       return { ...evaluate(build), items: summaries };
     },
 
+    /**
+     * Evalúa varios armados con una sola lectura del catálogo (para listados). A diferencia de
+     * `validate`, un armado con un componente que ya no existe no falla: su resultado es `null`.
+     * @param {{ category: string, componentId: string }[][]} lists
+     */
+    async validateMany(lists) {
+      const ids = [...new Set(lists.flat().map((item) => item.componentId))];
+      const components = ids.length ? await catalog.getSpecs(ids) : new Map();
+      return lists.map((items) => {
+        const build = {};
+        const summaries = [];
+        for (const item of items) {
+          const component = components.get(item.componentId);
+          if (!component || component.category !== item.category) return null;
+          build[slotForCategory(item.category)] = component.specs;
+          summaries.push({
+            category: item.category,
+            componentId: component.id,
+            brand: component.brand,
+            model: component.model,
+            displayName: component.displayName,
+          });
+        }
+        return { ...evaluate(build), items: summaries };
+      });
+    },
+
     /** Restricciones que las piezas ya elegidas imponen a la siguiente (HU-06). */
     async constraints(category, items) {
       const { build } = await loadBuild(items);

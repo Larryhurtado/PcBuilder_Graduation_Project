@@ -1,10 +1,13 @@
 import {
+  MAX_IMAGE_BYTES,
   convertBodySchema,
+  imageMimeTypes,
+  presignBodySchema,
   publicStoreParamsSchema,
   publicStoresQuerySchema,
   updateStoreBodySchema,
 } from '@hw/contracts';
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { validate } from '../../http/validate.js';
 import { AppError } from '../../kernel/errors.js';
@@ -14,7 +17,12 @@ import { AppError } from '../../kernel/errors.js';
  * @param {{ service: ReturnType<import('./service.js').createStoresService>,
  *   auth: { requireAuth: Function, requireRole: Function } }} deps
  */
-export function createStoresRouter({ service, auth, rateLimitOptions = {} }) {
+export function createStoresRouter({
+  service,
+  auth,
+  rateLimitOptions = {},
+  supportWhatsapp = null,
+}) {
   const router = Router();
   const { requireAuth, requireRole } = auth;
 
@@ -44,6 +52,40 @@ export function createStoresRouter({ service, auth, rateLimitOptions = {} }) {
     validate({ params: publicStoreParamsSchema }),
     async (req, res) => {
       res.json(await service.getPublic(req.valid.params.id));
+    },
+  );
+
+  // Número de soporte por WhatsApp de la plataforma (viene de la configuración)
+  router.get('/support', (_req, res) => {
+    res.json({ whatsappE164: supportWhatsapp });
+  });
+
+  // Logo de la tienda: mismo flujo en dos pasos que las fotos de ofertas
+  router.post(
+    '/seller/store/logo/presign',
+    requireAuth,
+    requireRole('seller'),
+    validate({ body: presignBodySchema }),
+    async (req, res) => {
+      res.json(await service.presignLogo(req.user.userId, req.valid.body));
+    },
+  );
+
+  router.put(
+    '/seller/store/logo/:name',
+    requireAuth,
+    requireRole('seller'),
+    express.raw({ type: imageMimeTypes, limit: MAX_IMAGE_BYTES }),
+    // un archivo de más de 5 MB se rechaza como cualquier otro archivo no válido
+    (error, _req, _res, next) =>
+      next(error?.type === 'entity.too.large' ? new AppError('FILE_REJECTED') : error),
+    async (req, res) => {
+      await service.storeLogo(req.user.userId, {
+        name: req.params.name,
+        mimeType: req.get('content-type')?.split(';')[0].trim(),
+        bytes: req.body,
+      });
+      res.status(204).end();
     },
   );
 

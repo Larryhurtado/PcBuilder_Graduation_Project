@@ -1,6 +1,7 @@
 import { escapeLike } from '../../kernel/sql.js';
 
 const COLUMNS = `id, legal_name, trade_name, nit, description, logo_key, whatsapp_e164, department,
+  contact_email, website, whatsapp_template, catalog_paused,
   city, address, commercial_center, latitude, longitude, opening_hours, is_verified`;
 
 /**
@@ -9,7 +10,8 @@ const COLUMNS = `id, legal_name, trade_name, nit, description, logo_key, whatsap
  */
 const PUBLIC_SELECT = `
   SELECT s.id, s.trade_name, s.description, s.logo_key, s.department, s.city,
-         s.commercial_center, s.address, s.whatsapp_e164,
+         s.commercial_center, s.address, s.whatsapp_e164, s.website, s.contact_email,
+         s.opening_hours, s.whatsapp_template,
          COALESCE(o.total, 0)::int AS offers_count
     FROM stores.stores s
     LEFT JOIN (SELECT store_id, count(*) AS total
@@ -29,6 +31,11 @@ const UPDATABLE = {
   latitude: 'latitude',
   longitude: 'longitude',
   openingHours: 'opening_hours',
+  contactEmail: 'contact_email',
+  website: 'website',
+  whatsappTemplate: 'whatsapp_template',
+  catalogPaused: 'catalog_paused',
+  logoKey: 'logo_key',
 };
 
 /** Acceso a `stores.stores`. @param {{ query: Function }} db */
@@ -51,7 +58,7 @@ export function createStoresRepository(db) {
      * Comercios verificados para el directorio público, con la cantidad de ofertas visibles
      * (readmodel.public_offers, regla M-3). Primero los que tienen más ofertas.
      */
-    async listVerified({ q, city, limit }) {
+    async listVerified({ q, city, commercialCenter, limit }) {
       const where = ['s.is_verified'];
       const params = [];
       if (q) {
@@ -61,6 +68,10 @@ export function createStoresRepository(db) {
       if (city) {
         params.push(city);
         where.push(`lower(s.city) = lower($${params.length})`);
+      }
+      if (commercialCenter) {
+        params.push(commercialCenter);
+        where.push(`lower(s.commercial_center) = lower($${params.length})`);
       }
       params.push(limit);
       const { rows } = await db.query(

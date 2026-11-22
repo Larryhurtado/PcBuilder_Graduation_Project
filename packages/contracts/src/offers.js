@@ -150,6 +150,8 @@ const storeBase = {
   department: z.string().nullable(),
   commercialCenter: z.string().nullable(),
   whatsappE164: z.string().nullable(),
+  /** Plantilla del mensaje de WhatsApp de la tienda; `null` o ausente = el mensaje estándar. */
+  whatsappTemplate: z.string().nullish(),
 };
 
 const componentBase = {

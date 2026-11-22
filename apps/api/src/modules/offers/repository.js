@@ -11,13 +11,22 @@ const LIST_COLUMNS = `
   po.published_at::text AS published_at_raw,
   po.component_id, po.category, po.brand, po.model, po.display_name,
   po.store_id, po.store_name, po.city, po.department, po.commercial_center,
-  po.whatsapp_e164, po.cover_image_key`;
+  po.whatsapp_e164, po.whatsapp_template, po.cover_image_key`;
 
 const ORDER_BY = {
   price_asc: 'po.price_cop ASC, po.offer_id ASC',
   price_desc: 'po.price_cop DESC, po.offer_id DESC',
   newest: 'po.published_at DESC, po.offer_id DESC',
 };
+
+/**
+ * La ciudad preferida de la persona solo reordena el orden por defecto (`newest`): si ordena por
+ * precio se respeta ese orden, y si ya filtra por una ciudad no hay nada que reordenar.
+ * @param {{ sort: string, filters?: { city?: string }, preferredCity?: string | null }} input
+ */
+export function usesCityFirst({ sort, filters = {}, preferredCity }) {
+  return Boolean(preferredCity) && sort === 'newest' && !filters.city;
+}
 
 /** Condiciones de la página siguiente (paginación por claves). */
 function addCursor(where, sort, cursor) {
@@ -183,9 +192,13 @@ function addTechnicalFilters(where, category, f) {
  * @param {{ filters: Record<string, any>, sort: keyof typeof ORDER_BY, limit: number, cursor?: { value: string | number, id: string } | null }} input
  * @returns {{ text: string, params: unknown[] }}
  */
-export function buildSearchQuery({ filters = {}, sort, limit, cursor = null }) {
+export function buildSearchQuery({ filters = {}, sort, limit, cursor = null, preferredCity }) {
   const where = createWhere();
   const f = filters;
+  // Ciudad preferida: las ofertas de esa ciudad van primero (ver usesCityFirst)
+  const cityFirst = usesCityFirst({ sort, filters, preferredCity });
+  const cityMark = cityFirst ? where.param(preferredCity) : null;
+  const inCity = cityFirst ? `COALESCE(lower(po.city) = lower(${cityMark}), false)` : null;
 
   if (f.category) where.add('po.category::text = ?', f.category);
   if (f.brandId) where.add('po.brand_id = ?', f.brandId);
@@ -206,14 +219,24 @@ export function buildSearchQuery({ filters = {}, sort, limit, cursor = null }) {
   if (f.commercialCenter) where.add('lower(po.commercial_center) = lower(?)', f.commercialCenter);
   if (f.storeId) where.add('po.store_id = ?::uuid', f.storeId);
   addTechnicalFilters(where, f.category, f);
-  if (cursor) addCursor(where, sort, cursor);
+  if (cursor && cityFirst) {
+    // Todas las columnas van de mayor a menor: la comparación de filas sirve como página siguiente
+    where.add(
+      `(${inCity}, po.published_at, po.offer_id) < (?::boolean, ?::timestamptz, ?::uuid)`,
+      cursor.inCity,
+      cursor.value,
+      cursor.id,
+    );
+  } else if (cursor) {
+    addCursor(where, sort, cursor);
+  }
 
   const limitMark = where.param(limit);
-  const text = `SELECT ${LIST_COLUMNS}
+  const text = `SELECT ${LIST_COLUMNS}${cityFirst ? `,\n  ${inCity} AS in_preferred_city` : ''}
   FROM readmodel.public_offers po
   JOIN readmodel.component_filter_attrs a ON a.component_id = po.component_id
   ${where.toSql()}
- ORDER BY ${ORDER_BY[sort]}
+ ORDER BY ${cityFirst ? `${inCity} DESC, ${ORDER_BY.newest}` : ORDER_BY[sort]}
  LIMIT ${limitMark}`;
   return { text, params: where.params };
 }

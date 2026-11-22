@@ -18,6 +18,11 @@ const schema = z
     JWT_SECRET: z.string().min(32).optional(),
     // Dirección del frontend, para los enlaces de los correos. Por defecto, el primer CORS_ORIGIN.
     WEB_URL: z.string().url().optional(),
+    // Número de soporte por WhatsApp de la plataforma (E.164, p. ej. +573001234567).
+    SUPPORT_WHATSAPP_E164: z
+      .string()
+      .regex(/^\+573\d{9}$/, 'Debe ser un celular colombiano en formato +573XXXXXXXXX')
+      .optional(),
     // Carpeta donde se guardan las fotos subidas. Por defecto `storage/` en la raíz del repositorio.
     STORAGE_DIR: z.string().min(1).optional(),
     // Fotos en Cloudinary. Con las tres variables las fotos se guardan allí; sin ellas, en disco.

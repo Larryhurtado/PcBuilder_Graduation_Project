@@ -13,6 +13,7 @@ import { createBuildsModule } from './modules/builds/index.js';
 import { createCatalogModule } from './modules/catalog/index.js';
 import { createCompatModule } from './modules/compat/index.js';
 import { createIdentityModule } from './modules/identity/index.js';
+import { createNotificationsModule } from './modules/notifications/index.js';
 import { createOffersModule } from './modules/offers/index.js';
 import { createStoresModule } from './modules/stores/index.js';
 import { createVerificationModule } from './modules/verification/index.js';
@@ -81,6 +82,8 @@ export function createApp({
     const storage = storageOverride ?? defaultStorage(config);
     const verification = createVerificationModule({ db });
     const stores = createStoresModule({
+      storage,
+      supportWhatsapp: config.SUPPORT_WHATSAPP_E164 ?? null,
       db,
       identity: identity.facade,
       verification: verification.facade,
@@ -92,12 +95,16 @@ export function createApp({
     api.use(catalog.router);
     const compat = createCompatModule({ catalog: catalog.facade });
     api.use(compat.router);
+    const notifications = createNotificationsModule({ db, auth: identity.middleware });
+    api.use(notifications.router);
     const offers = createOffersModule({
+      notifications: notifications.facade,
       db,
       catalog: catalog.facade,
       stores: stores.facade,
       storage,
       auth: identity.middleware,
+      identity: identity.facade,
     });
     api.use(offers.router);
     api.use(offers.sellerRouter);

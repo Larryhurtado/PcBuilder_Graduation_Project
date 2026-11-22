@@ -43,6 +43,10 @@ describe('service.listPublic', () => {
       address: 'Calle 5 # 10-20',
       whatsappE164: '+573001234567',
       offersCount: 4,
+      openingHours: null,
+      website: null,
+      contactEmail: null,
+      whatsappTemplate: null,
     });
     expect(JSON.stringify(store)).not.toMatch(/900123456|Tecno SAS|u1/);
   });

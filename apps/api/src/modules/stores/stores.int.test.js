@@ -102,14 +102,14 @@ describe.skipIf(!url)('flujo del vendedor contra PostgreSQL', () => {
         latitude: 3.4516,
         longitude: -76.532,
         description: 'Venta de componentes',
-        openingHours: { lun_vie: '9:00-18:00' },
+        openingHours: { monday: { open: '09:00', close: '18:00' }, sunday: null },
       });
     expect(res.status).toBe(200);
     expect(res.body.store).toMatchObject({
       whatsappE164: '+573001234567',
       city: 'Cali',
       latitude: 3.4516,
-      openingHours: { lun_vie: '9:00-18:00' },
+      openingHours: { monday: { open: '09:00', close: '18:00' }, sunday: null },
     });
   });
 

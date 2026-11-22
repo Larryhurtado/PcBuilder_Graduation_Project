@@ -13,6 +13,8 @@ function toComponent(row, specsRow) {
     model: row.model,
     displayName: row.displayName,
     releaseYear: row.releaseYear,
+    /** Serie del fabricante (p. ej. "Ryzen 5 7000"), si la Base de Datos Maestra la tiene. */
+    series: row.series ?? null,
     version: row.version,
     updatedAt: new Date(row.updatedAt).toISOString(),
     source: row.sourceName

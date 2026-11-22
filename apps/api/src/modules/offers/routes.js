@@ -13,13 +13,30 @@ const featuredQuery = z.object({
     .default(false),
 });
 
-/** Rutas públicas de ofertas (cuelgan de /api/v1). */
-export function createOffersRouter({ service }) {
+/**
+ * Rutas públicas de ofertas (cuelgan de /api/v1).
+ * @param {{ service: object, softAuth?: Function, getPreferredCity?: (userId: string) => Promise<string | null> }} deps
+ *   `softAuth` y `getPreferredCity` son opcionales: con ellos, quien tiene sesión ve primero las
+ *   ofertas de su ciudad preferida (solo con el orden por defecto).
+ */
+export function createOffersRouter({ service, softAuth, getPreferredCity }) {
   const router = Router();
 
-  router.get('/offers', validate({ query: offersQuerySchema }), async (req, res) => {
-    res.json(await service.search(req.valid.query));
-  });
+  router.get(
+    '/offers',
+    softAuth ?? ((_req, _res, next) => next()),
+    validate({ query: offersQuerySchema }),
+    async (req, res) => {
+      let preferredCity;
+      if (req.user && getPreferredCity) {
+        // Si no se puede leer la preferencia, el catálogo responde igual con el orden normal
+        preferredCity = await getPreferredCity(req.user.userId).catch(() => undefined);
+      }
+      res.json(
+        await service.search(req.valid.query, { preferredCity: preferredCity ?? undefined }),
+      );
+    },
+  );
 
   // Va antes de /offers/:id para que "featured" no se interprete como un id
   router.get('/offers/featured', validate({ query: featuredQuery }), async (req, res) => {

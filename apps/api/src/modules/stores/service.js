@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { AppError } from '../../kernel/errors.js';
+import { EXTENSIONS, UPLOAD_NAME, isValidImage } from '../../kernel/images.js';
 
 const defaultImageUrl = (key) => (key ? `/storage/${key}` : null);
 
@@ -18,6 +20,10 @@ export function toStore(row, imageUrl = defaultImageUrl) {
     latitude: row.latitude ?? null,
     longitude: row.longitude ?? null,
     openingHours: row.openingHours ?? null,
+    whatsappTemplate: row.whatsappTemplate ?? null,
+    contactEmail: row.contactEmail ?? null,
+    website: row.website ?? null,
+    catalogPaused: row.catalogPaused ?? false,
     isVerified: row.isVerified,
   };
 }
@@ -38,6 +44,10 @@ function toPublicStore(row, imageUrl = defaultImageUrl) {
     address: row.address ?? null,
     whatsappE164: row.whatsappE164 ?? null,
     offersCount: row.offersCount,
+    openingHours: row.openingHours ?? null,
+    website: row.website ?? null,
+    contactEmail: row.contactEmail ?? null,
+    whatsappTemplate: row.whatsappTemplate ?? null,
   };
 }
 
@@ -53,6 +63,7 @@ export function createStoresService({
   identity,
   verification,
   imageUrl = defaultImageUrl,
+  storage,
 }) {
   async function requireStore(userId) {
     const store = await repository.findByOwner(userId);
@@ -114,7 +125,40 @@ export function createStoresService({
         const { status } = await verification.getStatus(store.id);
         if (LOCKED_STATUSES.includes(status)) throw new AppError('STORE_FIELDS_LOCKED');
       }
-      return toStore(await repository.update(store.id, patch), imageUrl);
+      // El logo debe ser un archivo ya subido de esta tienda (o null para quitarlo)
+      if (patch.logoKey) {
+        const own = patch.logoKey.startsWith(`logos/${store.id}/`);
+        const name = patch.logoKey.split('/').pop();
+        if (!own || !UPLOAD_NAME.test(name) || !(await storage?.exists(patch.logoKey))) {
+          throw new AppError('VALIDATION_ERROR', {
+            message: 'El logo no existe o no es de tu tienda. Súbelo de nuevo.',
+            details: { logoKey: patch.logoKey },
+          });
+        }
+      }
+      const updated = await repository.update(store.id, patch);
+      // El logo anterior ya no se usa: se borra del almacenamiento (si falla, no afecta al perfil)
+      if (patch.logoKey !== undefined && store.logoKey && store.logoKey !== patch.logoKey) {
+        await storage?.remove(store.logoKey).catch(() => {});
+      }
+      return toStore(updated, imageUrl);
+    },
+
+    /** Subida del logo, paso 1 (mismo flujo que las fotos de ofertas). No exige verificación. */
+    async presignLogo(userId, { mimeType }) {
+      const store = await requireStore(userId);
+      const name = `${randomUUID()}.${EXTENSIONS[mimeType]}`;
+      return {
+        uploadUrl: `/api/v1/seller/store/logo/${name}`,
+        storageKey: `logos/${store.id}/${name}`,
+      };
+    },
+
+    /** Subida del logo, paso 2: valida que el contenido sea de verdad JPG o PNG y lo guarda. */
+    async storeLogo(userId, { name, mimeType, bytes }) {
+      const store = await requireStore(userId);
+      if (!isValidImage({ name, mimeType, bytes })) throw new AppError('FILE_REJECTED');
+      await storage.put(`logos/${store.id}/${name}`, bytes);
     },
 
     async getVerificationStatus(userId) {

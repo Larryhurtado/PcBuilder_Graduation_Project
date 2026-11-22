@@ -1,4 +1,4 @@
-import { analyticsSummaryQuerySchema, eventBodySchema } from '@hw/contracts';
+import { analyticsSummaryQuerySchema, eventBodySchema, topOffersQuerySchema } from '@hw/contracts';
 import express, { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { validate } from '../../http/validate.js';
@@ -55,6 +55,27 @@ export function createAnalyticsRouter({ service, auth, rateLimitOptions = {} }) 
 
   // Resumen del panel del vendedor (HU-17)
   if (auth) {
+    const seller = [auth.requireAuth, auth.requireRole('seller')];
+
+    // Las ofertas con más clics y vistas del rango (HU-17)
+    router.get(
+      '/seller/analytics/top-offers',
+      ...seller,
+      validate({ query: topOffersQuerySchema }),
+      async (req, res) => {
+        res.json(await service.getTopOffers(req.user.userId, req.valid.query));
+      },
+    );
+
+    // Vistas y clics por hora del día (hora de Colombia)
+    router.get(
+      '/seller/analytics/by-hour',
+      ...seller,
+      validate({ query: analyticsSummaryQuerySchema }),
+      async (req, res) => {
+        res.json(await service.getByHour(req.user.userId, req.valid.query));
+      },
+    );
     router.get(
       '/seller/analytics/summary',
       auth.requireAuth,

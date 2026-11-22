@@ -27,11 +27,28 @@ export function createAuthMiddleware(authenticate) {
     return requireAuth(req, res, next);
   }
 
+  /**
+   * Sesión que mejora la respuesta pero no la condiciona (por ejemplo el orden del catálogo): con
+   * un token válido deja `req.user`; sin token, con un token vencido o inválido sigue como
+   * visitante y nunca responde 401.
+   */
+  function softAuth(req, _res, next) {
+    const match = /^Bearer (\S+)$/.exec(req.get('authorization') ?? '');
+    if (match) {
+      try {
+        req.user = authenticate(match[1]);
+      } catch {
+        // token vencido o inválido: se trata como visitante
+      }
+    }
+    next();
+  }
+
   /** Exige uno de los roles indicados (se usa después de requireAuth). */
   const requireRole =
     (...roles) =>
     (req, _res, next) =>
       roles.includes(req.user?.role) ? next() : next(new AppError('ROLE_FORBIDDEN'));
 
-  return { requireAuth, optionalAuth, requireRole };
+  return { requireAuth, optionalAuth, softAuth, requireRole };
 }

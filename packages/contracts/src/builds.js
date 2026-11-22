@@ -76,6 +76,13 @@ export const buildSummarySchema = z.object({
   itemCount: z.number(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** Resultado actual de las reglas; `null` si algún componente ya no existe en el catálogo. */
+  summary: z.object({ incompatible: z.number(), unknown: z.number(), ok: z.number() }).nullish(),
+  recommendedPsuW: z.number().nullish(),
+  /** Vista previa de las piezas, en orden de categoría. */
+  parts: z
+    .array(z.object({ category: componentCategorySchema, displayName: z.string() }))
+    .optional(),
 });
 
 export const buildListResponseSchema = z.object({ items: z.array(buildSummarySchema) });
