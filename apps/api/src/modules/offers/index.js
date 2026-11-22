@@ -11,10 +11,11 @@ import { createOffersService } from './service.js';
 /**
  * @param {{ db: { query: Function, transaction: Function }, catalog: { getSpecs: Function, exists: Function },
  *   stores: { getStoreByOwner: Function }, storage: object,
- *   auth: { requireAuth: Function, requireRole: Function } }} deps
- *   `catalog` y `stores` son las fachadas de esos módulos; `auth`, los middlewares de identity.
+ *   auth: { requireAuth: Function, requireRole: Function, softAuth?: Function },
+ *   identity?: { getUser: Function } }} deps
+ *   `catalog`, `stores` e `identity` son las fachadas de esos módulos; `auth`, los middlewares de identity.
  */
-export function createOffersModule({ db, catalog, stores, storage, auth }) {
+export function createOffersModule({ db, catalog, stores, storage, auth, identity }) {
   const service = createOffersService({
     repository: createOffersRepository(db),
     catalog,
@@ -27,7 +28,13 @@ export function createOffersModule({ db, catalog, stores, storage, auth }) {
     storage,
   });
   return {
-    router: createOffersRouter({ service }),
+    router: createOffersRouter({
+      service,
+      softAuth: auth.softAuth,
+      getPreferredCity: identity
+        ? async (userId) => (await identity.getUser(userId)).preferredCity
+        : undefined,
+    }),
     sellerRouter: createSellerOffersRouter({ service: sellerService, auth }),
     facade: {
       getOffer: service.getOffer,

@@ -51,7 +51,7 @@ export function createStoresRepository(db) {
      * Comercios verificados para el directorio público, con la cantidad de ofertas visibles
      * (readmodel.public_offers, regla M-3). Primero los que tienen más ofertas.
      */
-    async listVerified({ q, city, limit }) {
+    async listVerified({ q, city, commercialCenter, limit }) {
       const where = ['s.is_verified'];
       const params = [];
       if (q) {
@@ -61,6 +61,10 @@ export function createStoresRepository(db) {
       if (city) {
         params.push(city);
         where.push(`lower(s.city) = lower($${params.length})`);
+      }
+      if (commercialCenter) {
+        params.push(commercialCenter);
+        where.push(`lower(s.commercial_center) = lower($${params.length})`);
       }
       params.push(limit);
       const { rows } = await db.query(

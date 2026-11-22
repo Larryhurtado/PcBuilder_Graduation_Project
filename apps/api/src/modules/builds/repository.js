@@ -100,6 +100,17 @@ export function createBuildsRepository(db) {
       return rows;
     },
 
+    /** Piezas de varios armados a la vez (una sola consulta para el listado). */
+    async findItemsForBuilds(buildIds) {
+      if (buildIds.length === 0) return [];
+      const { rows } = await db.query(
+        `SELECT build_id, category::text AS category, component_id
+           FROM builds.build_items WHERE build_id = ANY($1::uuid[]) ORDER BY build_id, category`,
+        [buildIds],
+      );
+      return rows;
+    },
+
     /** Cuenta eliminada: borra sus favoritos y deja sus armados sin dueño (siguen abiertos por su enlace). */
     async detachUser(userId) {
       await db.query('DELETE FROM builds.wishlist_items WHERE user_id = $1', [userId]);

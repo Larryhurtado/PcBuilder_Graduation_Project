@@ -98,6 +98,7 @@ export function createApp({
       stores: stores.facade,
       storage,
       auth: identity.middleware,
+      identity: identity.facade,
     });
     api.use(offers.router);
     api.use(offers.sellerRouter);

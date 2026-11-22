@@ -68,6 +68,8 @@ export const convertResponseSchema = authResponseSchema.extend({ store: storeSch
 export const publicStoresQuerySchema = z.object({
   q: z.string().trim().min(2).max(80).optional(),
   city: z.string().trim().min(2).max(80).optional(),
+  /** Centro comercial (sin distinguir mayúsculas), p. ej. "C.C. Pasarela". */
+  commercialCenter: z.string().trim().min(2).max(120).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(12),
 });
 

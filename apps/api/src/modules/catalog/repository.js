@@ -6,7 +6,7 @@ import { escapeLike } from '../../kernel/sql.js';
 
 const COMPONENT_COLUMNS = `
   c.id, c.category, b.name::text AS brand, c.model, c.display_name, c.release_year,
-  c.version, c.updated_at,
+  c.version, c.updated_at, c.extra_specs->>'series' AS series,
   ds.name AS source_name, ds.license AS source_license, ds.attribution_text AS source_attribution`;
 
 /** Consulta de especificaciones por categoría: una por tabla catalog.*_specs. */

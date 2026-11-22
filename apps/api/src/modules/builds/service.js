@@ -131,17 +131,40 @@ export function createBuildsService({
       return present(row, viewerId);
     },
 
+    /**
+     * Armados del usuario con el resumen de la evaluación actual y una vista previa de las piezas,
+     * para no pedir el detalle de cada uno. El catálogo se lee una sola vez para toda la lista.
+     */
     async list(userId) {
-      return (await repository.listByUser(userId)).map((row) => ({
-        id: row.id,
-        name: row.name,
-        shareCode: row.shareCode,
-        estimatedWatts: row.estimatedWatts ?? null,
-        totalPriceCop: row.totalPriceCop,
-        itemCount: row.itemCount,
-        createdAt: iso(row.createdAt),
-        updatedAt: iso(row.updatedAt),
-      }));
+      const rows = await repository.listByUser(userId);
+      const itemRows = await repository.findItemsForBuilds(rows.map((row) => row.id));
+      const itemsByBuild = new Map(rows.map((row) => [row.id, []]));
+      for (const item of itemRows) {
+        itemsByBuild
+          .get(item.buildId)
+          ?.push({ category: item.category, componentId: item.componentId });
+      }
+      const evaluations = await compat.validateMany(rows.map((row) => itemsByBuild.get(row.id)));
+      return rows.map((row, index) => {
+        const evaluation = evaluations[index];
+        return {
+          id: row.id,
+          name: row.name,
+          shareCode: row.shareCode,
+          estimatedWatts: row.estimatedWatts ?? null,
+          totalPriceCop: row.totalPriceCop,
+          itemCount: row.itemCount,
+          createdAt: iso(row.createdAt),
+          updatedAt: iso(row.updatedAt),
+          // null si algún componente del armado ya no está en el catálogo
+          summary: evaluation?.summary ?? null,
+          recommendedPsuW: evaluation?.recommendedPsuW ?? null,
+          parts: (evaluation?.items ?? []).map((i) => ({
+            category: i.category,
+            displayName: i.displayName,
+          })),
+        };
+      });
     },
 
     /** Reemplaza nombre y piezas de un armado propio (se vuelve a validar). */

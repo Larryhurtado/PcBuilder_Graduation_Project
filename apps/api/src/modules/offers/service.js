@@ -1,5 +1,6 @@
 import { AppError } from '../../kernel/errors.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
+import { usesCityFirst } from './repository.js';
 
 /** Dirección pública de una foto. Mientras no existan fotos reales, la imagen de relleno la pone el frontend. */
 const defaultImageUrl = (key) => (key ? `/storage/${key}` : null);
@@ -45,11 +46,18 @@ function toListItem(row, componentsById, imageUrl) {
 export function createOffersService({ repository, catalog, imageUrl = defaultImageUrl }) {
   return {
     /** Listado público con filtros, orden y paginación por cursor. */
-    async search(query) {
+    async search(query, { preferredCity } = {}) {
       const { sort, limit, cursor: cursorText, includeSpecs, ...filters } = query;
-      const cursor = cursorText ? decodeCursor(cursorText, sort) : null;
+      const cityFirst = usesCityFirst({ sort, filters, preferredCity });
+      const cursor = cursorText ? decodeCursor(cursorText, sort, { cityFirst }) : null;
 
-      const rows = await repository.search({ filters, sort, limit: limit + 1, cursor });
+      const rows = await repository.search({
+        filters,
+        sort,
+        limit: limit + 1,
+        cursor,
+        preferredCity: cityFirst ? preferredCity : undefined,
+      });
       const hasMore = rows.length > limit;
       const page = hasMore ? rows.slice(0, limit) : rows;
 
@@ -58,7 +66,7 @@ export function createOffersService({ repository, catalog, imageUrl = defaultIma
         : null;
       return {
         items: page.map((row) => toListItem(row, components, imageUrl)),
-        nextCursor: hasMore ? encodeCursor(sort, page[page.length - 1]) : null,
+        nextCursor: hasMore ? encodeCursor(sort, page[page.length - 1], { cityFirst }) : null,
       };
     },
 

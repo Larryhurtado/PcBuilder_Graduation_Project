@@ -94,6 +94,8 @@ const componentBase = {
   model: z.string(),
   displayName: z.string(),
   releaseYear: int.nullable(),
+  /** Serie del fabricante (p. ej. "Ryzen 5 7000"); `null` o ausente si no se conoce. */
+  series: z.string().nullish(),
   /** Versión del dato en la Base de Datos Maestra. */
   version: int.min(1),
   updatedAt: z.string(),
