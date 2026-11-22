@@ -27,6 +27,7 @@ describe('sesión: arranque', () => {
       email: buyer.email,
       fullName: buyer.fullName,
       role: 'buyer',
+      preferredCity: null,
     });
     expect(getAccessToken()).toMatch(/^mock-token-/);
     expect(JSON.stringify({ ...localStorage })).not.toContain('mock-token');

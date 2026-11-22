@@ -30,7 +30,13 @@ export const demoUsers = [
 
 const api = (path) => `*/api/v1${path}`;
 
-const publicUser = ({ id, email, fullName, role }) => ({ id, email, fullName, role });
+const publicUser = ({ id, email, fullName, role, preferredCity = null }) => ({
+  id,
+  email,
+  fullName,
+  role,
+  preferredCity,
+});
 const tokenFor = (user) => `mock-token-${user.id}`;
 const authResponse = (user) => ({
   accessToken: tokenFor(user),

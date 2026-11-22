@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import { demoUsers, signInMock } from '../../mocks/auth.js';
 import { publicStores } from '../../mocks/data.js';
 import { server } from '../../mocks/node.js';
 import { renderApp } from '../../test/utils.jsx';
@@ -192,6 +193,57 @@ describe('Directorio de tiendas', () => {
     await waitFor(() =>
       expect(screen.getByRole('searchbox', { name: 'Buscar tienda' })).toHaveValue(''),
     );
+  });
+
+  describe('con ciudad preferida', () => {
+    const signedIn = (preferredCity) => signInMock({ ...demoUsers[0], preferredCity });
+
+    it('las tiendas de esa ciudad van primero y la lista lo dice', async () => {
+      signedIn('Cali');
+      renderApp('/tiendas');
+      await loaded();
+      await waitFor(() => expect(names()).toEqual(['TecnoPasarela Cali', 'Unilago Gaming']));
+      expect(screen.getByText(/primero las de Cali/)).toBeInTheDocument();
+    });
+
+    it('con otra ciudad, el orden cambia con ella', async () => {
+      signedIn('Bogotá');
+      renderApp('/tiendas');
+      await loaded();
+      await waitFor(() => expect(names()).toEqual(['Unilago Gaming', 'TecnoPasarela Cali']));
+    });
+
+    it('sin ciudad preferida el orden es el de siempre y no lo menciona', async () => {
+      signedIn(null);
+      renderApp('/tiendas');
+      await loaded();
+      const byOffers = [...publicStores]
+        .sort((a, b) => b.offersCount - a.offersCount)
+        .map((store) => store.name);
+      expect(names()).toEqual(byOffers); // más ofertas primero
+      expect(screen.queryByText(/primero las de/)).not.toBeInTheDocument();
+    });
+
+    it('ordenando por nombre se respeta el orden alfabético', async () => {
+      signedIn('Bogotá');
+      renderApp('/tiendas?sort=name');
+      await loaded();
+      expect(names()).toEqual(['TecnoPasarela Cali', 'Unilago Gaming']);
+      expect(screen.queryByText(/primero las de/)).not.toBeInTheDocument();
+    });
+
+    it('eligiendo una ciudad en el filtro no se prioriza', async () => {
+      signedIn('Cali');
+      renderApp('/tiendas?city=Bogot%C3%A1');
+      await waitFor(() => expect(names()).toEqual(['Unilago Gaming']));
+      expect(screen.queryByText(/primero las de/)).not.toBeInTheDocument();
+    });
+
+    it('un visitante no ve prioridad', async () => {
+      renderApp('/tiendas');
+      await loaded();
+      expect(screen.queryByText(/primero las de/)).not.toBeInTheDocument();
+    });
   });
 
   it('una tienda sin WhatsApp muestra el botón deshabilitado', async () => {

@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { preferredCities } from '@hw/contracts';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { demoUsers, signInMock } from '../../mocks/auth.js';
@@ -8,6 +9,17 @@ import { renderApp } from '../../test/utils.jsx';
 
 const [buyer, seller] = demoUsers;
 const route = (path) => `*/api/v1${path}`;
+/** Guarda el cuerpo de cada PATCH /me y deja que el mock responda como siempre. */
+const capturePatch = () => {
+  const calls = [];
+  server.use(
+    http.patch(route('/me'), async ({ request }) => {
+      calls.push(await request.clone().json());
+      return undefined;
+    }),
+  );
+  return calls;
+};
 const location = (router) => router.state.location.pathname + router.state.location.search;
 
 const open = async (user = buyer) => {
@@ -145,12 +157,82 @@ describe('Mi cuenta: editar el nombre', () => {
     expect(screen.getByRole('button', { name: /Guardar cambios/ })).toBeEnabled();
   });
 
-  it('el correo es de solo lectura y la ciudad y las alertas siguen como próximamente', async () => {
+  it('el correo es de solo lectura y las alertas siguen como próximamente', async () => {
     await open();
     expect(screen.getByLabelText('Correo electrónico')).toBeDisabled();
-    expect(screen.getByLabelText('Ciudad preferida')).toBeDisabled();
     expect(screen.getByRole('switch', { name: 'Alertas de precio' })).toBeDisabled();
-    expect(screen.getAllByText('Próximamente').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Próximamente').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('la ciudad preferida ofrece las ciudades del contrato y ya no está deshabilitada', async () => {
+    await open();
+    const select = screen.getByLabelText('Ciudad preferida');
+    expect(select).toBeEnabled();
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Sin ciudad preferida', ...preferredCities]);
+    expect(select).toHaveValue('');
+  });
+
+  it('elegir una ciudad la guarda enviando solo ese campo', async () => {
+    const calls = capturePatch();
+    const user = userEvent.setup();
+    await open();
+    await user.selectOptions(screen.getByLabelText('Ciudad preferida'), 'Cali');
+    await user.click(screen.getByRole('button', { name: /Guardar cambios/ }));
+    expect(await screen.findByText('Guardamos tus datos.')).toBeInTheDocument();
+    expect(calls).toEqual([{ preferredCity: 'Cali' }]);
+    // La sesión ya la tiene: al volver a abrir la página sigue elegida
+    expect(screen.getByLabelText('Ciudad preferida')).toHaveValue('Cali');
+  });
+
+  it('quitar la ciudad envía null', async () => {
+    const calls = capturePatch();
+    const user = userEvent.setup();
+    await open();
+    await user.selectOptions(screen.getByLabelText('Ciudad preferida'), 'Bogotá');
+    await user.click(screen.getByRole('button', { name: /Guardar cambios/ }));
+    await screen.findByText('Guardamos tus datos.');
+    await user.selectOptions(screen.getByLabelText('Ciudad preferida'), '');
+    await user.click(screen.getByRole('button', { name: /Guardar cambios/ }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]).toEqual({ preferredCity: null });
+  });
+
+  it('nombre y ciudad cambiados a la vez van en un solo envío', async () => {
+    const calls = capturePatch();
+    const user = userEvent.setup();
+    await open();
+    const input = screen.getByLabelText('Nombre y apellido');
+    await user.clear(input);
+    await user.type(input, 'Camila Pérez');
+    await user.selectOptions(screen.getByLabelText('Ciudad preferida'), 'Medellín');
+    await user.click(screen.getByRole('button', { name: /Guardar cambios/ }));
+    await screen.findByText('Guardamos tus datos.');
+    expect(calls).toEqual([{ fullName: 'Camila Pérez', preferredCity: 'Medellín' }]);
+  });
+
+  it('solo cambiar el nombre no toca la ciudad', async () => {
+    const calls = capturePatch();
+    const user = userEvent.setup();
+    await open();
+    await user.type(screen.getByLabelText('Nombre y apellido'), ' Z');
+    await user.click(screen.getByRole('button', { name: /Guardar cambios/ }));
+    await screen.findByText('Guardamos tus datos.');
+    expect(calls).toEqual([{ fullName: `${buyer.fullName} Z` }]);
+  });
+
+  it('con cambios solo en la ciudad no exige revisar el nombre y vuelve a deshabilitar guardar', async () => {
+    const user = userEvent.setup();
+    await open();
+    const save = screen.getByRole('button', { name: /Guardar cambios/ });
+    expect(save).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText('Ciudad preferida'), 'Barranquilla');
+    expect(save).toBeEnabled();
+    await user.selectOptions(screen.getByLabelText('Ciudad preferida'), '');
+    expect(save).toBeDisabled();
   });
 });
 
