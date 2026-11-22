@@ -209,8 +209,6 @@ export default function ProductPage() {
             showStore={offers.length > 1}
           />
 
-          <OfferNotes offer={selected} showStore={offers.length > 1} />
-
           {metrics.length > 0 && (
             <dl className="grid grid-cols-2 gap-space-xs">
               {metrics.map((metric) => (
@@ -288,6 +286,7 @@ export default function ProductPage() {
 
           <CompatBanner component={component} parts={parts} />
           <SpecsTable component={component} />
+          <OfferNotes offer={selected} showStore={offers.length > 1} />
         </div>
       </div>
 

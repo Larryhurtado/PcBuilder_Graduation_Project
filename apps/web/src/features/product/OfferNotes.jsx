@@ -12,12 +12,14 @@ export default function OfferNotes({ offer, showStore = false }) {
   return (
     <section
       aria-label="Notas del vendedor"
-      className="space-y-space-xs rounded-xl bg-surface-container p-space-sm"
+      className="space-y-space-xs rounded-2xl bg-surface-container p-space-md"
     >
-      <h2 className="text-[10px] font-semibold uppercase tracking-wider text-outline">
+      <h2 className="text-label-md text-on-surface">
         {showStore ? `Notas de ${offer.store.name}` : 'Notas del vendedor'}
       </h2>
-      <p className="whitespace-pre-line wrap-break-word text-body-sm text-on-surface">{text}</p>
+      <p className="whitespace-pre-line wrap-break-word text-body-md text-on-surface-variant">
+        {text}
+      </p>
     </section>
   );
 }
