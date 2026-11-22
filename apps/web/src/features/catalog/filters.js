@@ -23,37 +23,111 @@ export const CONDITIONS = [
 
 const sameOptions = (values) => values.map((value) => [value, value]);
 const SOCKETS = sameOptions(['AM5', 'AM4', 'LGA 1700', 'LGA 1851']);
+const DDR = sameOptions(['DDR5', 'DDR4']);
+
+// Etiquetas de las opciones numéricas: "6 o más", "Hasta 65 W"…
+const number = (value) => String(value).replace('.', ',');
+const atLeast = (values, unit = '') =>
+  values.map((value) => [String(value), `${number(value)}${unit && ` ${unit}`} o más`]);
+const atMost = (values, unit = '') =>
+  values.map((value) => [String(value), `Hasta ${number(value)}${unit && ` ${unit}`}`]);
+const capacity = (values) =>
+  values.map((gb) => [String(gb), gb >= 1000 ? `${number(gb / 1000)} TB o más` : `${gb} GB o más`]);
 
 /**
- * Atributos técnicos que GET /offers sabe filtrar, por categoría. `multiple` permite varios valores
- * a la vez. Núcleos y TDP no están: la API todavía no los filtra.
+ * Atributos técnicos que GET /offers sabe filtrar, por categoría, en el orden en que se muestran
+ * (los más usados primero). `key` es el nombre del parámetro de la API. `multiple` permite varios
+ * valores a la vez (lista); sin él es un solo valor: un mínimo, un máximo o un sí/no. Los textos de
+ * las opciones de lista deben ser los valores de la base de datos (la API compara sin distinguir
+ * mayúsculas, espacios ni guiones). Un componente con el dato desconocido nunca se oculta.
  */
 export const FACETS = {
-  cpu: [{ key: 'socket', label: 'Socket de la placa base', multiple: true, options: SOCKETS }],
+  cpu: [
+    { key: 'socket', label: 'Socket de la placa base', multiple: true, options: SOCKETS },
+    { key: 'minCores', label: 'Núcleos', options: atLeast([4, 6, 8, 12, 16]) },
+    { key: 'maxTdpW', label: 'TDP', options: atMost([65, 95, 125, 170], 'W') },
+    {
+      key: 'minBoostClockGhz',
+      label: 'Frecuencia turbo',
+      options: atLeast([4, 4.5, 5, 5.5], 'GHz'),
+    },
+    { key: 'memoryTypes', label: 'Memoria compatible', multiple: true, options: DDR },
+    {
+      key: 'hasIntegratedGraphics',
+      label: 'Gráficos integrados',
+      options: [
+        ['true', 'Con gráficos integrados'],
+        ['false', 'Sin gráficos integrados'],
+      ],
+    },
+    { key: 'minThreads', label: 'Hilos', options: atLeast([8, 12, 16, 24, 32]) },
+    { key: 'minBaseClockGhz', label: 'Frecuencia base', options: atLeast([3, 3.5, 4], 'GHz') },
+  ],
   motherboard: [
     { key: 'socket', label: 'Socket', multiple: true, options: SOCKETS },
-    {
-      key: 'ram_type',
-      label: 'Tipo de memoria',
-      multiple: true,
-      options: sameOptions(['DDR5', 'DDR4']),
-    },
+    { key: 'ram_type', label: 'Tipo de memoria', multiple: true, options: DDR },
     {
       key: 'form_factor',
       label: 'Formato',
       multiple: true,
       options: sameOptions(['ATX', 'Micro ATX', 'Mini-ITX', 'EATX']),
     },
+    {
+      key: 'chipset',
+      label: 'Chipset',
+      multiple: true,
+      options: sameOptions([
+        'AMD A620',
+        'AMD B550',
+        'AMD B650',
+        'AMD X670',
+        'Intel H610',
+        'Intel B760',
+        'Intel Z790',
+        'Intel Z890',
+      ]),
+    },
+    { key: 'minM2Slots', label: 'Ranuras M.2', options: atLeast([2, 3, 4]) },
+    { key: 'minRamSlots', label: 'Ranuras de memoria', options: atLeast([4]) },
+    { key: 'minRamMaxGb', label: 'Memoria máxima', options: atLeast([64, 128, 192, 256], 'GB') },
   ],
   ram: [
+    { key: 'ram_type', label: 'Tipo de memoria', multiple: true, options: DDR },
+    { key: 'minCapacityGb', label: 'Capacidad total', options: atLeast([8, 16, 32, 64], 'GB') },
     {
-      key: 'ram_type',
-      label: 'Tipo de memoria',
+      key: 'minSpeedMhz',
+      label: 'Velocidad',
+      options: atLeast([3200, 4800, 5600, 6000, 6400], 'MHz'),
+    },
+    {
+      key: 'modulesQty',
+      label: 'Módulos',
       multiple: true,
-      options: sameOptions(['DDR5', 'DDR4']),
+      options: [
+        ['1', '1 módulo'],
+        ['2', '2 módulos'],
+        ['4', '4 módulos'],
+      ],
+    },
+    {
+      key: 'maxCasLatency',
+      label: 'Latencia CAS',
+      options: [16, 18, 30, 36].map((value) => [String(value), `CL ${value} o menos`]),
+    },
+    {
+      key: 'form_factor',
+      label: 'Formato',
+      multiple: true,
+      options: sameOptions(['DIMM', 'SO-DIMM']),
     },
   ],
   gpu: [
+    {
+      key: 'minMemoryGb',
+      label: 'Memoria de video',
+      options: atLeast([4, 6, 8, 12, 16, 24], 'GB'),
+    },
+    { key: 'maxTdpW', label: 'Consumo (TDP)', options: atMost([150, 200, 250, 300, 350], 'W') },
     {
       key: 'max_length_mm',
       label: 'Cabe en un gabinete de hasta',
@@ -64,40 +138,115 @@ export const FACETS = {
         ['360', '360 mm'],
       ],
     },
+    { key: 'maxSlotWidth', label: 'Ancho en ranuras', options: atMost([2, 2.5, 3], 'ranuras') },
+    {
+      key: 'interface',
+      label: 'Interfaz',
+      multiple: true,
+      options: sameOptions(['PCIe 5.0 x16', 'PCIe 4.0 x16', 'PCIe 4.0 x8', 'PCIe 3.0 x16']),
+    },
   ],
   psu: [
     {
       key: 'min_wattage_w',
       label: 'Potencia mínima',
+      options: atLeast([450, 550, 650, 750, 850, 1000], 'W'),
+    },
+    {
+      key: 'efficiencyRating',
+      label: 'Certificación 80 PLUS',
+      multiple: true,
+      options: sameOptions([
+        '80+ Bronze',
+        '80+ Silver',
+        '80+ Gold',
+        '80+ Platinum',
+        '80+ Titanium',
+      ]),
+    },
+    {
+      key: 'modular',
+      label: 'Modularidad',
+      multiple: true,
       options: [
-        ['550', '550 W o más'],
-        ['650', '650 W o más'],
-        ['750', '750 W o más'],
-        ['850', '850 W o más'],
+        ['Full', 'Modular completa'],
+        ['Semi-Modular', 'Semimodular'],
+        ['Non-Modular', 'No modular'],
       ],
+    },
+    {
+      key: 'form_factor',
+      label: 'Formato',
+      multiple: true,
+      options: sameOptions(['ATX', 'SFX', 'SFX-L']),
     },
   ],
   case: [
     {
       key: 'supports_form_factor',
       label: 'Admite placas',
-      options: sameOptions(['ATX', 'Micro ATX', 'Mini-ITX']),
+      options: sameOptions(['ATX', 'Micro ATX', 'Mini-ITX', 'EATX']),
+    },
+    {
+      key: 'form_factor',
+      label: 'Tipo de gabinete',
+      multiple: true,
+      options: sameOptions(['ATX Full Tower', 'ATX Mid Tower', 'ATX Mini Tower', 'Mini ITX Tower']),
+    },
+    {
+      key: 'min_gpu_length_mm',
+      label: 'Admite tarjeta gráfica de',
+      options: atLeast([300, 330, 360, 400], 'mm'),
+    },
+    {
+      key: 'min_cooler_height_mm',
+      label: 'Admite disipador de',
+      options: atLeast([150, 160, 170, 180], 'mm'),
     },
   ],
-  cooler: [{ key: 'cooler_socket', label: 'Socket compatible', multiple: true, options: SOCKETS }],
-  storage: [],
+  cooler: [
+    { key: 'cooler_socket', label: 'Socket compatible', multiple: true, options: SOCKETS },
+    {
+      key: 'waterCooled',
+      label: 'Tipo',
+      options: [
+        ['false', 'Aire'],
+        ['true', 'Líquida'],
+      ],
+    },
+    { key: 'max_height_mm', label: 'Altura', options: atMost([140, 150, 160, 170], 'mm') },
+    {
+      key: 'radiatorMm',
+      label: 'Radiador',
+      multiple: true,
+      options: [120, 240, 280, 360].map((value) => [String(value), `${value} mm`]),
+    },
+  ],
+  storage: [
+    { key: 'storageType', label: 'Tipo', multiple: true, options: sameOptions(['SSD', 'HDD']) },
+    { key: 'interface', label: 'Interfaz', multiple: true, options: sameOptions(['NVMe', 'SATA']) },
+    { key: 'minCapacityGb', label: 'Capacidad', options: capacity([250, 500, 1000, 2000, 4000]) },
+    {
+      key: 'form_factor',
+      label: 'Formato',
+      multiple: true,
+      options: sameOptions(['M.2-2280', '2.5"', '3.5"']),
+    },
+  ],
 };
 
+/** Parámetros de los atributos técnicos (los mismos que acepta GET /offers). */
 const TECHNICAL_KEYS = [
-  'socket',
-  'ram_type',
-  'form_factor',
-  'cooler_socket',
-  'max_length_mm',
-  'min_wattage_w',
-  'supports_form_factor',
+  ...new Set(Object.values(FACETS).flatMap((facets) => facets.map((facet) => facet.key))),
 ];
-const LIST_KEYS = ['socket', 'ram_type', 'form_factor', 'cooler_socket'];
+/** Los que admiten varios valores a la vez. */
+const LIST_KEYS = [
+  ...new Set(
+    Object.values(FACETS).flatMap((facets) =>
+      facets.filter((facet) => facet.multiple).map((facet) => facet.key),
+    ),
+  ),
+];
 
 const facetFor = (category, key) => FACETS[category]?.find((facet) => facet.key === key);
 
