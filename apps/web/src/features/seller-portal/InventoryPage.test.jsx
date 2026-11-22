@@ -514,3 +514,48 @@ describe('Inventario: estados', () => {
     await waitFor(() => expect(kpis.getByText('9')).toBeInTheDocument());
   });
 });
+
+describe('Inventario: foto de portada', () => {
+  const stored = (images) => ({
+    offerId: first.offerId,
+    status: 'active',
+    priceCop: first.priceCop,
+    condition: first.condition,
+    warrantyMonths: first.warrantyMonths,
+    description: null,
+    publishedAt: first.publishedAt,
+    updatedAt: first.publishedAt,
+    component: {
+      id: first.component.id,
+      category: first.component.category,
+      brand: first.component.brand,
+      model: first.component.model,
+      displayName: first.component.displayName,
+    },
+    images,
+  });
+  const listing = (images) =>
+    server.use(
+      http.get(route('/seller/offers'), () => HttpResponse.json({ items: [stored(images)] })),
+    );
+
+  it('la fila muestra la foto principal en lugar del icono de la categoría', async () => {
+    listing([
+      { key: 'offers/s/b.png', url: '/storage/offers/s/b.png', position: 1 },
+      { key: 'offers/s/a.png', url: '/storage/offers/s/a.png', position: 0 },
+    ]);
+    await open();
+    await loaded();
+    const row = rows()[0];
+    expect(row.querySelector('img')).toHaveAttribute('src', '/storage/offers/s/a.png');
+  });
+
+  it('sin fotos la fila conserva el icono de la categoría', async () => {
+    listing([]);
+    await open();
+    await loaded();
+    const row = rows()[0];
+    expect(row.querySelector('img')).toBeNull();
+    expect(row.querySelector('svg')).not.toBeNull();
+  });
+});

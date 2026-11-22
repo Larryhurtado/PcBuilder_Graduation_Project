@@ -1,4 +1,4 @@
-import { componentSchema, offerListResponseSchema } from '@hw/contracts';
+import { componentSchema, offerDetailSchema, offerListResponseSchema } from '@hw/contracts';
 import { apiFetch } from '../../shared/api/client.js';
 
 /** Ficha del componente con sus especificaciones (GET /components/{id}). */
@@ -25,4 +25,9 @@ export async function getAlternativeOffers({ category, filters, signal }) {
     signal,
   });
   return offerListResponseSchema.parse(data);
+}
+
+/** Detalle de una oferta con todas sus fotos y su descripción (GET /offers/{id}). */
+export async function getOfferDetail({ id, signal }) {
+  return offerDetailSchema.parse(await apiFetch(`/offers/${id}`, { signal }));
 }

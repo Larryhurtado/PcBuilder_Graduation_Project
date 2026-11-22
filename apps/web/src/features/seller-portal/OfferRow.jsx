@@ -1,9 +1,9 @@
 import { Link } from 'react-router';
 import { formatWarranty } from '../../shared/lib/format.js';
 import { categoryLabels } from '../../shared/lib/specs.js';
-import CategoryIcon from '../../shared/ui/CategoryIcon.jsx';
 import ConditionChip from '../../shared/ui/ConditionChip.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
+import OfferThumb from '../../shared/ui/OfferThumb.jsx';
 import PriceCell from './PriceCell.jsx';
 
 /** Columnas de la tabla en pantallas grandes; en el celular cada oferta es una tarjeta. */
@@ -40,13 +40,10 @@ export default function OfferRow({
       className={`grid gap-space-sm rounded-2xl bg-surface-container p-space-md lg:items-center lg:gap-space-md lg:rounded-none lg:bg-transparent lg:px-space-lg lg:py-space-sm ${COLUMNS}`}
     >
       <div className="flex min-w-0 items-center gap-space-sm">
-        <span
-          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface ${
-            active ? 'text-primary' : 'text-outline'
-          }`}
-        >
-          <CategoryIcon category={component.category} className="h-6 w-6" />
-        </span>
+        <OfferThumb
+          offer={offer}
+          className={active ? 'h-12 w-12 text-primary' : 'h-12 w-12 text-outline'}
+        />
         <div className="min-w-0 space-y-1">
           <p className="text-label-md leading-snug text-on-surface">{name}</p>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-sm text-on-surface-variant">

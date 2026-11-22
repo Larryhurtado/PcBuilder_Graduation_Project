@@ -4,6 +4,7 @@ import { PLATFORM_NAME } from '../../shared/config.js';
 import { notify } from '../../shared/notices.js';
 import { useSession } from '../../shared/session/useSession.js';
 import { getErrorMessage } from '../../shared/api/client.js';
+import ConfirmDialog from '../../shared/ui/ConfirmDialog.jsx';
 import ErrorNotice from '../../shared/ui/ErrorNotice.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
 import { useComponent } from '../product/queries.js';
@@ -85,6 +86,16 @@ function PublishWizard({ offer }) {
   const [draft, setDraft] = useState(() => (offer ? draftFromOffer(offer) : emptyDraft));
   const [errors, setErrors] = useState({});
   const [photos, setPhotos] = useState(() => (offer ? photosFromOffer(offer) : []));
+  // Cómo estaba todo al abrir, para saber si "Cancelar" pierde algo
+  const [initial] = useState(() => ({
+    draft: JSON.stringify(draft),
+    photos: photos.map((photo) => photo.id).join('|'),
+  }));
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const dirty =
+    JSON.stringify(draft) !== initial.draft ||
+    photos.map((photo) => photo.id).join('|') !== initial.photos;
+  const cancel = () => (dirty ? setConfirmingCancel(true) : navigate('/vendedor/inventario'));
   const body = useRef(null);
   const firstRender = useRef(true);
   const photosRef = useRef(photos);
@@ -188,15 +199,26 @@ function PublishWizard({ offer }) {
               : 'Vincula tu inventario físico al catálogo canónico de componentes, con verificación de compatibilidad automática.'}
           </p>
         </div>
-        {tone && (
-          <Link
-            to="/vendedor/verificacion"
-            className={`inline-flex items-center gap-2 self-start rounded-full px-4 py-2 text-label-md lg:self-auto ${TONES[tone.tone].chip}`}
+        <div className="flex flex-wrap items-center gap-space-sm">
+          {tone && (
+            <Link
+              to="/vendedor/verificacion"
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-label-md ${TONES[tone.tone].chip}`}
+            >
+              <Icon name={TONES[tone.tone].icon} className="text-[18px]" />
+              {tone.chip}
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={cancel}
+            disabled={publish.isPending}
+            className="inline-flex h-11 items-center gap-2 rounded-xl border border-outline-variant px-4 text-label-md text-on-surface transition-colors hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Icon name={TONES[tone.tone].icon} className="text-[18px]" />
-            {tone.chip}
-          </Link>
-        )}
+            <Icon name="close" className="text-[18px]" />
+            {editing ? 'Cancelar edición' : 'Cancelar'}
+          </button>
+        </div>
       </header>
 
       {locked && (
@@ -350,6 +372,20 @@ function PublishWizard({ offer }) {
         Base de datos taxonómica suministrada bajo licencia abierta BuildCores OpenDB (CC BY-NC-SA
         4.0).
       </p>
+
+      <ConfirmDialog
+        open={confirmingCancel}
+        title="¿Descartar los cambios?"
+        message={
+          editing
+            ? 'Los cambios que hiciste en esta oferta no se guardarán.'
+            : 'La oferta que empezaste a publicar no se guardará.'
+        }
+        confirmLabel="Descartar cambios"
+        danger
+        onConfirm={() => navigate('/vendedor/inventario')}
+        onClose={() => setConfirmingCancel(false)}
+      />
     </div>
   );
 }

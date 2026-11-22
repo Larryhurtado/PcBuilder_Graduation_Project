@@ -7,7 +7,7 @@ import { http, HttpResponse } from 'msw';
 import { featuredOffers, searchOffers } from './catalog.js';
 import { authHandlers } from './auth.js';
 import { buildsHandlers } from './builds.js';
-import { components, publicStores } from './data.js';
+import { components, offers, publicStores } from './data.js';
 import { sellerHandlers } from './seller.js';
 import { wishlistHandlers } from './wishlist.js';
 
@@ -32,6 +32,54 @@ export const handlers = [
   http.get(api('/offers'), ({ request }) =>
     HttpResponse.json(searchOffers(new URL(request.url).searchParams)),
   ),
+
+  // Detalle de una oferta con todas sus fotos y su descripción (GET /offers/{id}). Una oferta
+  // simulada trae como fotos solo su portada, salvo que tenga `images`.
+  http.get(api('/offers/:id'), ({ params }) => {
+    const offer = offers.find((item) => item.offerId === params.id);
+    if (!offer) {
+      return HttpResponse.json(
+        {
+          code: 'NOT_FOUND',
+          message: 'La oferta no está disponible.',
+          details: null,
+          requestId: 'mock-request',
+        },
+        { status: 404 },
+      );
+    }
+    const { component, store } = offer;
+    return HttpResponse.json({
+      offerId: offer.offerId,
+      priceCop: offer.priceCop,
+      condition: offer.condition,
+      warrantyMonths: offer.warrantyMonths,
+      publishedAt: offer.publishedAt,
+      coverImageUrl: offer.coverImageUrl,
+      description: offer.description ?? null,
+      images:
+        offer.images ??
+        (offer.coverImageUrl ? [{ url: offer.coverImageUrl, position: 1, altText: null }] : []),
+      component: {
+        id: component.id,
+        category: component.category,
+        brand: component.brand,
+        model: component.model,
+        displayName: component.displayName,
+      },
+      store: {
+        id: store.id,
+        name: store.name,
+        city: store.city ?? null,
+        department: store.department ?? null,
+        commercialCenter: store.commercialCenter ?? null,
+        whatsappE164: store.whatsappE164 ?? null,
+        address: store.address ?? null,
+        latitude: null,
+        longitude: null,
+      },
+    });
+  }),
 
   // HU-08: ficha del componente con sus especificaciones (GET /components/{id})
   http.get(api('/components/:id'), ({ params }) => {

@@ -10,13 +10,13 @@ import ButtonLink from '../../shared/ui/ButtonLink.jsx';
 import Container from '../../shared/ui/Container.jsx';
 import ErrorNotice from '../../shared/ui/ErrorNotice.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
-import OfferImage from '../../shared/ui/OfferImage.jsx';
 import Toast from '../../shared/ui/Toast.jsx';
 import { useBuildStore } from '../builder/store.js';
 import { ShareButton } from '../catalog/OfferActions.jsx';
 import FavoriteButton from '../favorites/FavoriteButton.jsx';
 import Alternatives from './Alternatives.jsx';
 import CompatBanner from './CompatBanner.jsx';
+import ProductGallery from './ProductGallery.jsx';
 import ProductOffers from './ProductOffers.jsx';
 import { useComponent, useComponentOffers } from './queries.js';
 import SpecsTable from './SpecsTable.jsx';
@@ -114,6 +114,9 @@ export default function ProductPage() {
     [component, offersQuery.data],
   );
   const best = offers[0];
+  // Oferta cuyas fotos se ven (por defecto la más barata); se cambia tocando otra en la lista
+  const [selectedOfferId, setSelectedOfferId] = useState(null);
+  const selected = offers.find((offer) => offer.offerId === selectedOfferId) ?? best;
   const stores = new Set(offers.map((offer) => offer.store.id)).size;
 
   const handleAdd = useCallback(
@@ -198,10 +201,11 @@ export default function ProductPage() {
 
       <div className="grid items-start gap-space-lg lg:grid-cols-[22rem_minmax(0,1fr)]">
         <aside className="space-y-space-md lg:sticky lg:top-20">
-          <OfferImage
-            offer={best ?? { coverImageUrl: null, component }}
-            className="h-44 md:h-64"
-            iconClassName="h-24 w-24"
+          <ProductGallery
+            key={selected?.offerId ?? 'sin-oferta'}
+            offer={selected}
+            component={component}
+            showStore={offers.length > 1}
           />
 
           {metrics.length > 0 && (
@@ -324,7 +328,15 @@ export default function ProductPage() {
             </ButtonLink>
           </div>
         )}
-        {offers.length > 0 && <ProductOffers offers={offers} parts={parts} onAdd={handleAdd} />}
+        {offers.length > 0 && (
+          <ProductOffers
+            offers={offers}
+            parts={parts}
+            onAdd={handleAdd}
+            selectedId={selected.offerId}
+            onSelect={setSelectedOfferId}
+          />
+        )}
       </section>
 
       <Alternatives component={component} />
