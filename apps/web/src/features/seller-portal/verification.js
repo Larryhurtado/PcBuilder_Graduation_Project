@@ -77,6 +77,29 @@ export function describeVerification({ status, reviewerNote, deadlineAt, canReap
   }
 }
 
+/**
+ * Texto corto sobre el título de la página: dice en qué estado está el comercio (antes decía siempre
+ * "Comercio verificado", también con la solicitud pendiente o rechazada).
+ * @param {{ status: string } | null | undefined} verification
+ */
+export function verificationEyebrow(verification) {
+  if (!verification) return 'Verificación';
+  switch (verification.status) {
+    case 'approved':
+      return 'Comercio verificado';
+    case 'pending_review':
+      return 'Comercio en revisión';
+    case 'correction_requested':
+      return 'Corrección solicitada';
+    case 'rejected':
+      return 'Solicitud rechazada';
+    case 'suspended':
+      return 'Cuenta suspendida';
+    default:
+      return 'Comercio sin verificar';
+  }
+}
+
 /** Aviso exacto que acompaña a "Publicar producto" mientras el negocio no esté verificado. */
 export const PUBLISH_BLOCKED_MESSAGE =
   'Aún no puedes publicar productos hasta que tu negocio sea verificado';

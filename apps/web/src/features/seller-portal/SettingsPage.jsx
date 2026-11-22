@@ -7,6 +7,7 @@ import { notify } from '../../shared/notices.js';
 import { useSession } from '../../shared/session/useSession.js';
 import ErrorNotice from '../../shared/ui/ErrorNotice.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
+import { SecuritySection } from '../account/sections.jsx';
 import { LOCATIONS, OTHER_LOCATION, OTHER_LOCATION_LABEL } from '../seller/locations.js';
 import { badBorder, Field, inputClass, invalid, okBorder } from './PublishFields.jsx';
 import { useMyStore, useUpdateStore, useVerificationStatus } from './queries.js';
@@ -26,6 +27,7 @@ const SECTIONS = [
   ['ubicacion', 'pin_drop', 'Ubicación'],
   ['whatsapp', 'chat', 'WhatsApp y horario'],
   ['inventario', 'tune', 'Preferencias de inventario'],
+  ['seguridad', 'shield', 'Seguridad y accesos'],
 ];
 
 function SoonTag() {
@@ -182,15 +184,6 @@ function SettingsForm({ store, verification }) {
             {label}
           </a>
         ))}
-        <button
-          type="button"
-          disabled
-          title="Próximamente"
-          className="inline-flex min-h-11 cursor-not-allowed items-center gap-2 rounded-xl px-3 text-label-md text-on-surface-variant opacity-60"
-        >
-          <Icon name="shield" className="text-[18px]" />
-          Seguridad y accesos · Próximamente
-        </button>
       </nav>
 
       {missing.length > 0 && (
@@ -535,5 +528,13 @@ export default function SettingsPage() {
       />
     );
   }
-  return <SettingsForm key={store.data.id} store={store.data} verification={verification.data} />;
+  return (
+    <>
+      <SettingsForm key={store.data.id} store={store.data} verification={verification.data} />
+      {/* Fuera del formulario: tiene su propio formulario y su propio botón */}
+      <div className="mx-auto w-full max-w-[85rem] px-space-md pb-space-lg lg:px-space-lg lg:pb-space-xl">
+        <SecuritySection />
+      </div>
+    </>
+  );
 }

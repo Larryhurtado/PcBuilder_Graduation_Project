@@ -164,6 +164,39 @@ describe('Verificación: cada estado', () => {
   });
 });
 
+describe('Verificación: texto sobre el título', () => {
+  // El texto va justo encima del título de la página
+  const eyebrow = () =>
+    screen.getByRole('heading', { level: 1, name: 'Verificación del vendedor' })
+      .previousElementSibling;
+
+  it('aprobado dice "Comercio verificado"', async () => {
+    status({ status: 'approved' });
+    await open();
+    expect(eyebrow()).toHaveTextContent('Comercio verificado');
+  });
+
+  it('sin verificar no dice que el comercio está verificado', async () => {
+    status({});
+    await open();
+    expect(eyebrow()).toHaveTextContent('Comercio sin verificar');
+    expect(eyebrow()).not.toHaveTextContent('Comercio verificado');
+  });
+
+  it('en revisión, rechazado y suspendido dicen su estado', async () => {
+    for (const [value, text] of [
+      ['pending_review', 'Comercio en revisión'],
+      ['rejected', 'Solicitud rechazada'],
+      ['suspended', 'Cuenta suspendida'],
+    ]) {
+      status({ status: value });
+      const { unmount } = await open();
+      expect(eyebrow()).toHaveTextContent(text);
+      unmount();
+    }
+  });
+});
+
 describe('Verificación: punto de alerta del menú', () => {
   const menu = () => within(screen.getByRole('navigation', { name: 'Panel comercial' }));
 
