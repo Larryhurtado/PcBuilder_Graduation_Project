@@ -1,4 +1,4 @@
-import { changePasswordBodySchema, updateMeBodySchema } from '@hw/contracts';
+import { changePasswordBodySchema, preferredCities, updateMeBodySchema } from '@hw/contracts';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ApiError, getErrorMessage } from '../../shared/api/client.js';
@@ -72,21 +72,29 @@ function FormError({ children }) {
 }
 
 /**
- * Datos de la cuenta. El nombre se edita con PATCH /me; el correo es de solo lectura. La ciudad y
- * las alertas de precio todavía no existen en la API y se ven deshabilitadas.
- * @param {{ user: { email: string, fullName: string } }} props
+ * Datos de la cuenta. El nombre y la ciudad preferida se editan con PATCH /me (solo se envía lo que
+ * cambió); el correo es de solo lectura. Las alertas de precio todavía no existen en la API y se ven
+ * deshabilitadas.
+ * @param {{ user: { email: string, fullName: string, preferredCity?: string | null } }} props
  */
 export function ProfileSection({ user }) {
   const [name, setName] = useState(user.fullName);
+  const [city, setCity] = useState(user.preferredCity ?? '');
   const [error, setError] = useState(null);
   const [serverError, setServerError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const changed = name.trim() !== user.fullName;
+  const savedCity = user.preferredCity ?? '';
+  const nameChanged = name.trim() !== user.fullName;
+  const changed = nameChanged || city !== savedCity;
 
   async function submit(event) {
     event.preventDefault();
     setServerError(null);
-    const parsed = updateMeBodySchema.safeParse({ fullName: name });
+    // Solo se envía lo que cambió (la API pide al menos un campo)
+    const body = {};
+    if (nameChanged) body.fullName = name;
+    if (city !== savedCity) body.preferredCity = city || null;
+    const parsed = updateMeBodySchema.safeParse(body);
     if (!parsed.success) {
       setError('Escribe tu nombre (entre 2 y 120 caracteres).');
       return;
@@ -95,7 +103,7 @@ export function ProfileSection({ user }) {
     setBusy(true);
     try {
       await updateProfile(parsed.data);
-      setName(parsed.data.fullName);
+      if (parsed.data.fullName) setName(parsed.data.fullName);
       notify({ message: 'Guardamos tus datos.', tone: 'success' });
     } catch (cause) {
       setServerError(getErrorMessage(cause));
@@ -135,18 +143,27 @@ export function ProfileSection({ user }) {
             />
           </Field>
         </div>
-        <fieldset disabled className="space-y-space-md">
-          <legend className="sr-only">Preferencias (próximamente)</legend>
-          <Field
+        <Field
+          id="perfil-ciudad"
+          label="Ciudad preferida"
+          hint="Para priorizar las tiendas de tu ciudad en los resultados."
+        >
+          <select
             id="perfil-ciudad"
-            label="Ciudad preferida"
-            tag="Próximamente"
-            hint="Para priorizar las tiendas de tu ciudad en los resultados."
+            value={city}
+            onChange={(event) => setCity(event.target.value)}
+            className={inputClass}
           >
-            <select id="perfil-ciudad" className={inputClass} defaultValue="">
-              <option value="">Selecciona tu ciudad</option>
-            </select>
-          </Field>
+            <option value="">Sin ciudad preferida</option>
+            {preferredCities.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <fieldset disabled className="space-y-space-md">
+          <legend className="sr-only">Alertas de precio (próximamente)</legend>
           <div className="flex items-start justify-between gap-space-md rounded-xl bg-surface p-space-sm">
             <div>
               <label htmlFor="perfil-alertas" className="text-label-md text-on-surface">

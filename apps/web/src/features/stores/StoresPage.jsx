@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { Link } from 'react-router';
 import { getErrorMessage } from '../../shared/api/client.js';
 import { PLATFORM_NAME } from '../../shared/config.js';
+import { useSession } from '../../shared/session/useSession.js';
 import Container from '../../shared/ui/Container.jsx';
 import ErrorNotice from '../../shared/ui/ErrorNotice.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
@@ -61,6 +62,7 @@ function EmptyState({ onClear }) {
 /** Directorio de tiendas (/tiendas): comercios verificados con búsqueda, ciudad y orden. */
 export default function StoresPage() {
   const { filters, update, clear } = useStoreFilters();
+  const { user } = useSession();
   const searchable = filters.q && filters.q.length >= MIN_SEARCH_LENGTH ? filters.q : undefined;
 
   // Sin filtros ambas consultas son la misma (misma clave), así que se piden una sola vez
@@ -92,14 +94,26 @@ export default function StoresPage() {
     return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b, 'es'));
   }, [all.data]);
 
+  // Con la ciudad preferida de la persona, sus tiendas van primero. Solo con el orden por defecto
+  // (por ofertas) y sin elegir una ciudad: quien ordena por nombre o filtra ya decidió el orden.
+  const preferredCity =
+    user?.preferredCity && filters.sort === 'offers' && !filters.city ? user.preferredCity : null;
+  const isPreferred = (store) => (preferredCity && store.city === preferredCity ? 1 : 0);
+
   // La API aún no filtra por centro comercial: se filtra aquí sobre las tiendas ya traídas
   const stores = useMemo(
     () =>
       (list.data?.items ?? [])
         .filter((store) => !filters.center || store.commercialCenter === filters.center)
-        .sort(sorters[filters.sort]),
-    [list.data, filters.center, filters.sort],
+        .sort(
+          (a, b) =>
+            (preferredCity &&
+              Number(b.city === preferredCity) - Number(a.city === preferredCity)) ||
+            sorters[filters.sort](a, b),
+        ),
+    [list.data, filters.center, filters.sort, preferredCity],
   );
+  const prioritized = Boolean(preferredCity) && stores.some((store) => isPreferred(store) === 1);
 
   const total = all.data?.items.length;
   const offersTotal = all.data?.items.reduce((sum, store) => sum + store.offersCount, 0);
@@ -272,6 +286,7 @@ export default function StoresPage() {
             <p role="status" className="tnum text-body-sm text-on-surface-variant">
               Mostrando {stores.length} {stores.length === 1 ? 'tienda' : 'tiendas'}
               {capped && !hasFilters ? ' (las primeras 50)' : ''}
+              {prioritized ? ` · primero las de ${preferredCity}` : ''}
             </p>
             <ul
               className={`${gridClass} transition-opacity motion-reduce:transition-none ${
