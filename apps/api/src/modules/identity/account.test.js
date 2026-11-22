@@ -36,8 +36,8 @@ function fakeRepository({ user = row() } = {}) {
     refreshTokens,
     findUserByEmail: vi.fn(async (email) => (user && user.email === email ? user : null)),
     findCredentialsById: vi.fn(async (id) => (user && user.id === id ? user : null)),
-    updateFullName: vi.fn(async (id, fullName) =>
-      user && user.id === id ? { ...user, fullName } : null,
+    updateProfile: vi.fn(async (id, patch) =>
+      user && user.id === id ? { ...user, ...patch } : null,
     ),
     setPassword: vi.fn(async () => {}),
     anonymize: vi.fn(async () => true),
@@ -89,8 +89,17 @@ describe('updateProfile', () => {
       email: 'ana@correo.co',
       fullName: 'Ana María',
       role: 'buyer',
+      preferredCity: null,
     });
-    expect(repository.updateFullName).toHaveBeenCalledWith('u1', 'Ana María');
+    expect(repository.updateProfile).toHaveBeenCalledWith('u1', { fullName: 'Ana María' });
+  });
+
+  it('guarda y quita la ciudad preferida', async () => {
+    const { service } = setup();
+    expect((await service.updateProfile('u1', { preferredCity: 'Cali' })).preferredCity).toBe(
+      'Cali',
+    );
+    expect((await service.updateProfile('u1', { preferredCity: null })).preferredCity).toBeNull();
   });
 
   it('un usuario inexistente da 401', async () => {
@@ -301,13 +310,38 @@ describe('repositorio: perfil, contraseña y recuperación', () => {
     expect((await repo.findResetToken('h')).id).toBe('r1');
   });
 
-  it('updateFullName, setPassword e invalidateResetTokens usan parámetros', async () => {
+  it('setPassword e invalidateResetTokens usan parámetros', async () => {
     const d = db();
     const repo = createIdentityRepository(d);
-    await repo.updateFullName('u1', 'Ana');
     await repo.setPassword('u1', 'H');
     await repo.invalidateResetTokens('u1');
-    expect(d.query.mock.calls.map((c) => c[1])).toEqual([['u1', 'Ana'], ['u1', 'H'], ['u1']]);
+    expect(d.query.mock.calls.map((c) => c[1])).toEqual([['u1', 'H'], ['u1']]);
+  });
+
+  it('updateProfile arma el SET solo con campos permitidos, en orden fijo y con parámetros', async () => {
+    const d = db();
+    await createIdentityRepository(d).updateProfile('u1', {
+      preferredCity: 'Cali',
+      fullName: 'Ana',
+      role: 'admin', // no está permitido: se ignora
+      'id = id; --': 'x',
+    });
+    const [sql, params] = d.query.mock.calls[0];
+    expect(sql).toContain('full_name = $2, preferred_city = $3');
+    // lo que cambia es solo lo de antes del WHERE (el RETURNING sí devuelve el rol)
+    const setClause = sql.split('WHERE')[0];
+    expect(setClause).not.toContain('role');
+    expect(setClause).not.toContain('--');
+    expect(params).toEqual(['u1', 'Ana', 'Cali']);
+  });
+
+  it('updateProfile con null quita la ciudad y sin campos válidos solo relee al usuario', async () => {
+    const d = db();
+    const repo = createIdentityRepository(d);
+    await repo.updateProfile('u1', { preferredCity: null });
+    expect(d.query.mock.calls[0][1]).toEqual(['u1', null]);
+    await repo.updateProfile('u1', { role: 'admin' });
+    expect(d.query.mock.calls[1][0]).toMatch(/^SELECT/);
   });
 });
 

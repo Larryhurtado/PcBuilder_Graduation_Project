@@ -1,15 +1,15 @@
 import { AppError } from '../../kernel/errors.js';
 
-const logoUrl = (key) => (key ? `/storage/${key}` : null);
+const defaultImageUrl = (key) => (key ? `/storage/${key}` : null);
 
-export function toStore(row) {
+export function toStore(row, imageUrl = defaultImageUrl) {
   return {
     id: row.id,
     legalName: row.legalName,
     tradeName: row.tradeName,
     nit: row.nit ?? null,
     description: row.description ?? null,
-    logoUrl: logoUrl(row.logoKey),
+    logoUrl: imageUrl(row.logoKey),
     whatsappE164: row.whatsappE164 ?? null,
     department: row.department ?? null,
     city: row.city ?? null,
@@ -26,12 +26,12 @@ export function toStore(row) {
 export const LOCKED_STATUSES = ['pending_review', 'approved', 'suspended'];
 
 /** Lo que se muestra de un comercio verificado: nunca la razón social ni el NIT. */
-function toPublicStore(row) {
+function toPublicStore(row, imageUrl = defaultImageUrl) {
   return {
     id: row.id,
     name: row.tradeName,
     description: row.description ?? null,
-    logoUrl: logoUrl(row.logoKey),
+    logoUrl: imageUrl(row.logoKey),
     department: row.department ?? null,
     city: row.city ?? null,
     commercialCenter: row.commercialCenter ?? null,
@@ -48,7 +48,12 @@ function toPublicStore(row) {
  *   verification: { openRequest: Function, getStatus: Function },
  * }} deps `identity` y `verification` son las fachadas públicas de esos módulos (regla M-1)
  */
-export function createStoresService({ repository, identity, verification }) {
+export function createStoresService({
+  repository,
+  identity,
+  verification,
+  imageUrl = defaultImageUrl,
+}) {
   async function requireStore(userId) {
     const store = await repository.findByOwner(userId);
     if (!store)
@@ -75,23 +80,23 @@ export function createStoresService({ repository, identity, verification }) {
       await verification.openRequest(store.id);
       await identity.setRole(userId, 'seller');
       const session = await identity.issueAccessToken(userId);
-      return { ...session, store: toStore(store) };
+      return { ...session, store: toStore(store, imageUrl) };
     },
 
     /** Directorio público: solo comercios verificados y solo datos de contacto comercial. */
     async listPublic(query) {
-      return (await repository.listVerified(query)).map(toPublicStore);
+      return (await repository.listVerified(query)).map((row) => toPublicStore(row, imageUrl));
     },
 
     /** Un comercio verificado. Inexistente, sin verificar o suspendido dan el mismo 404. */
     async getPublic(id) {
       const row = await repository.findVerifiedById(id);
       if (!row) throw new AppError('STORE_NOT_FOUND');
-      return toPublicStore(row);
+      return toPublicStore(row, imageUrl);
     },
 
     async getStore(userId) {
-      return toStore(await requireStore(userId));
+      return toStore(await requireStore(userId), imageUrl);
     },
 
     /**
@@ -109,7 +114,7 @@ export function createStoresService({ repository, identity, verification }) {
         const { status } = await verification.getStatus(store.id);
         if (LOCKED_STATUSES.includes(status)) throw new AppError('STORE_FIELDS_LOCKED');
       }
-      return toStore(await repository.update(store.id, patch));
+      return toStore(await repository.update(store.id, patch), imageUrl);
     },
 
     async getVerificationStatus(userId) {

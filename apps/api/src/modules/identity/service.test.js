@@ -78,6 +78,7 @@ describe('register', () => {
       email: 'nuevo@correo.co',
       fullName: 'Nuevo',
       role: 'buyer',
+      preferredCity: null,
     });
     expect(session.accessToken).toEqual(expect.any(String));
     expect(session.expiresIn).toBe(900);
@@ -253,6 +254,7 @@ describe('logout, getMe y authenticate', () => {
       email: 'ana@correo.co',
       fullName: 'Ana Pérez',
       role: 'buyer',
+      preferredCity: null,
     });
     await expect(service.getMe('zzz')).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
   });

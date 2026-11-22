@@ -29,6 +29,8 @@ export function createLocalStorage({ dir = DEFAULT_STORAGE_DIR } = {}) {
 
   return {
     root,
+    /** Dirección pública de una foto: la API las sirve como archivos estáticos en /storage. */
+    url: (key) => `/storage/${key}`,
     async put(key, buffer) {
       const file = pathFor(key);
       await mkdir(dirname(file), { recursive: true });

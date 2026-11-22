@@ -6,9 +6,8 @@ import { pinoHttp } from 'pino-http';
 import { errorHandler, notFoundHandler } from './http/error-handler.js';
 import { requestId } from './http/request-id.js';
 import { createDb } from './kernel/db.js';
-import { createConsoleEmail, createMemoryEmail } from './kernel/email.js';
+import { defaultEmail, defaultStorage } from './kernel/adapters.js';
 import { createEventBus } from './kernel/event-bus.js';
-import { createLocalStorage } from './kernel/storage.js';
 import { createAnalyticsModule } from './modules/analytics/index.js';
 import { createBuildsModule } from './modules/builds/index.js';
 import { createCatalogModule } from './modules/catalog/index.js';
@@ -20,10 +19,17 @@ import { createVerificationModule } from './modules/verification/index.js';
 
 /**
  * Construye la aplicación Express sin arrancarla (así se puede probar con supertest).
- * @param {{ config: ReturnType<import('./kernel/config.js').loadConfig>, pool?: { query: Function } | null, logger?: import('pino').Logger, email?: { send: Function }, rateLimits?: { auth?: object, forgot?: object } }} options
+ * @param {{ config: ReturnType<import('./kernel/config.js').loadConfig>, pool?: { query: Function } | null, logger?: import('pino').Logger, email?: { send: Function }, storage?: object, rateLimits?: { auth?: object, forgot?: object } }} options
  * `email` es el puerto de correo (por defecto, el adaptador de consola)
  */
-export function createApp({ config, pool = null, logger, email, rateLimits = {} } = {}) {
+export function createApp({
+  config,
+  pool = null,
+  logger,
+  email,
+  storage: storageOverride,
+  rateLimits = {},
+} = {}) {
   const app = express();
   app.disable('x-powered-by');
 
@@ -63,10 +69,7 @@ export function createApp({ config, pool = null, logger, email, rateLimits = {} 
       db,
       jwtSecret: config.JWT_SECRET,
       secureCookie: config.NODE_ENV === 'production',
-      // En pruebas el correo no escribe nada; en desarrollo se ve en la consola de la API
-      email:
-        email ??
-        (config.NODE_ENV === 'test' ? createMemoryEmail() : createConsoleEmail({ logger })),
+      email: email ?? defaultEmail(config, logger),
       events,
       webUrl: config.WEB_URL ?? config.CORS_ORIGIN.split(',')[0].trim(),
       onEmailError: (error) => logger?.error({ err: error }, 'No se pudo enviar el correo'),
@@ -75,11 +78,13 @@ export function createApp({ config, pool = null, logger, email, rateLimits = {} 
     });
     api.use(identity.router);
     app.locals.auth = identity.middleware;
+    const storage = storageOverride ?? defaultStorage(config);
     const verification = createVerificationModule({ db });
     const stores = createStoresModule({
       db,
       identity: identity.facade,
       verification: verification.facade,
+      imageUrl: (key) => (key ? storage.url(key) : null),
       auth: identity.middleware,
     });
     api.use(stores.router);
@@ -87,7 +92,6 @@ export function createApp({ config, pool = null, logger, email, rateLimits = {} 
     api.use(catalog.router);
     const compat = createCompatModule({ catalog: catalog.facade });
     api.use(compat.router);
-    const storage = createLocalStorage({ dir: config.STORAGE_DIR });
     const offers = createOffersModule({
       db,
       catalog: catalog.facade,
@@ -106,8 +110,10 @@ export function createApp({ config, pool = null, logger, email, rateLimits = {} 
       events,
     });
     api.use(builds.router);
-    // Fotos subidas (almacenamiento local): se sirven como archivos estáticos, sin adivinar tipos
-    app.use('/storage', express.static(storage.root, { index: false, dotfiles: 'deny' }));
+    // Fotos subidas en disco local: se sirven como archivos estáticos. Con Cloudinary las entrega su CDN.
+    if (storage.root) {
+      app.use('/storage', express.static(storage.root, { index: false, dotfiles: 'deny' }));
+    }
     const analytics = createAnalyticsModule({
       db,
       offers: offers.facade,

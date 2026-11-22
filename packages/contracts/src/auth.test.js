@@ -136,3 +136,40 @@ describe('ruleResultSchema acepta el message null del motor', () => {
     ).toBe(true);
   });
 });
+
+describe('ciudad preferida', () => {
+  it('la lista inicial son las cuatro ciudades principales', async () => {
+    const { preferredCities } = await import('./index.js');
+    expect(preferredCities).toEqual(['Cali', 'Bogotá', 'Barranquilla', 'Medellín']);
+  });
+
+  it('PATCH /me acepta una ciudad de la lista o null, y rechaza otras', async () => {
+    const { updateMeBodySchema } = await import('./index.js');
+    for (const city of ['Cali', 'Bogotá', 'Barranquilla', 'Medellín', null]) {
+      expect(updateMeBodySchema.safeParse({ preferredCity: city }).success, String(city)).toBe(
+        true,
+      );
+    }
+    for (const bad of ['Pasto', 'cali', 'Bogota', '', 5]) {
+      expect(updateMeBodySchema.safeParse({ preferredCity: bad }).success, String(bad)).toBe(false);
+    }
+    expect(updateMeBodySchema.safeParse({ fullName: 'Ana', preferredCity: 'Cali' }).success).toBe(
+      true,
+    );
+    expect(updateMeBodySchema.safeParse({}).success).toBe(false);
+  });
+
+  it('userSchema acepta usuarios con la ciudad, con null o sin el campo (respuestas anteriores)', async () => {
+    const { userSchema } = await import('./index.js');
+    const user = {
+      id: '6b03b443-7b22-491c-b301-7e2a285359df',
+      email: 'a@b.co',
+      fullName: 'Ana',
+      role: 'buyer',
+    };
+    expect(userSchema.safeParse(user).success).toBe(true);
+    expect(userSchema.safeParse({ ...user, preferredCity: null }).success).toBe(true);
+    expect(userSchema.safeParse({ ...user, preferredCity: 'Cali' }).success).toBe(true);
+    expect(userSchema.safeParse({ ...user, preferredCity: 'Pasto' }).success).toBe(false);
+  });
+});

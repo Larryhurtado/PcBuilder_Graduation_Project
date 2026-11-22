@@ -15,7 +15,11 @@ import { createOffersService } from './service.js';
  *   `catalog` y `stores` son las fachadas de esos módulos; `auth`, los middlewares de identity.
  */
 export function createOffersModule({ db, catalog, stores, storage, auth }) {
-  const service = createOffersService({ repository: createOffersRepository(db), catalog });
+  const service = createOffersService({
+    repository: createOffersRepository(db),
+    catalog,
+    imageUrl: (key) => (key ? storage.url(key) : null),
+  });
   const sellerService = createSellerOffersService({
     repository: createSellerOffersRepository(db),
     catalog,

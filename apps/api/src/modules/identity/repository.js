@@ -1,5 +1,8 @@
 const USER_COLUMNS =
-  'id, email::text AS email, full_name, role::text AS role, status::text AS status';
+  'id, email::text AS email, full_name, role::text AS role, status::text AS status, preferred_city';
+
+/** Campos del perfil que se pueden editar → columna. Lista cerrada: nada más llega al SQL. */
+const PROFILE_COLUMNS = { fullName: 'full_name', preferredCity: 'preferred_city' };
 
 /** Acceso a `identity.users` e `identity.refresh_tokens`. @param {{ query: Function }} db */
 export function createIdentityRepository(db) {
@@ -47,11 +50,20 @@ export function createIdentityRepository(db) {
       return rows[0] ?? null;
     },
 
-    async updateFullName(userId, fullName) {
+    /** Actualiza el perfil: nombre y/o ciudad preferida (`null` la quita). */
+    async updateProfile(userId, patch) {
+      const sets = [];
+      const params = [userId];
+      for (const [field, column] of Object.entries(PROFILE_COLUMNS)) {
+        if (!Object.hasOwn(patch, field)) continue;
+        params.push(patch[field]);
+        sets.push(`${column} = $${params.length}`);
+      }
+      if (sets.length === 0) return this.findUserById(userId);
       const { rows } = await db.query(
-        `UPDATE identity.users SET full_name = $2, updated_at = now()
+        `UPDATE identity.users SET ${sets.join(', ')}, updated_at = now()
           WHERE id = $1 RETURNING ${USER_COLUMNS}`,
-        [userId, fullName],
+        params,
       );
       return rows[0] ?? null;
     },
@@ -72,6 +84,7 @@ export function createIdentityRepository(db) {
         `UPDATE identity.users
             SET email = 'eliminado-' || id::text || '@anonimizado.invalid',
                 full_name = 'Usuario eliminado',
+                preferred_city = NULL,
                 password_hash = '!',
                 status = 'disabled',
                 last_login_at = NULL,
