@@ -10,11 +10,19 @@ import { createStoresService } from './service.js';
  *   auth: { requireAuth: Function, requireRole: Function } }} deps
  *   `identity` y `verification` son las fachadas de esos módulos; `auth` son sus middlewares.
  */
-export function createStoresModule({ db, identity, verification, auth, rateLimitOptions }) {
+export function createStoresModule({
+  db,
+  identity,
+  verification,
+  auth,
+  rateLimitOptions,
+  imageUrl,
+}) {
   const service = createStoresService({
     repository: createStoresRepository(db),
     identity,
     verification,
+    imageUrl,
   });
   return {
     router: createStoresRouter({ service, auth, rateLimitOptions }),

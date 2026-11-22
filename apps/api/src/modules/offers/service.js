@@ -2,7 +2,7 @@ import { AppError } from '../../kernel/errors.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 
 /** Dirección pública de una foto. Mientras no existan fotos reales, la imagen de relleno la pone el frontend. */
-const imageUrl = (key) => (key ? `/storage/${key}` : null);
+const defaultImageUrl = (key) => (key ? `/storage/${key}` : null);
 
 function toStore(row) {
   return {
@@ -15,7 +15,7 @@ function toStore(row) {
   };
 }
 
-function toListItem(row, componentsById) {
+function toListItem(row, componentsById, imageUrl) {
   const component = {
     id: row.componentId,
     category: row.category,
@@ -42,7 +42,7 @@ function toListItem(row, componentsById) {
  *   catalog: { getSpecs: (ids: string[]) => Promise<Map<string, any>> },
  * }} deps `catalog` es la fachada pública del módulo catalog (regla M-1)
  */
-export function createOffersService({ repository, catalog }) {
+export function createOffersService({ repository, catalog, imageUrl = defaultImageUrl }) {
   return {
     /** Listado público con filtros, orden y paginación por cursor. */
     async search(query) {
@@ -57,7 +57,7 @@ export function createOffersService({ repository, catalog }) {
         ? await catalog.getSpecs([...new Set(page.map((row) => row.componentId))])
         : null;
       return {
-        items: page.map((row) => toListItem(row, components)),
+        items: page.map((row) => toListItem(row, components, imageUrl)),
         nextCursor: hasMore ? encodeCursor(sort, page[page.length - 1]) : null,
       };
     },
@@ -68,7 +68,7 @@ export function createOffersService({ repository, catalog }) {
       const components = includeSpecs
         ? await catalog.getSpecs([...new Set(rows.map((row) => row.componentId))])
         : null;
-      return { items: rows.map((row) => toListItem(row, components)) };
+      return { items: rows.map((row) => toListItem(row, components, imageUrl)) };
     },
 
     /** Detalle de una oferta pública. Las pausadas, eliminadas o de comercios sin verificar no existen. */
@@ -76,7 +76,7 @@ export function createOffersService({ repository, catalog }) {
       const row = await repository.findPublicById(id);
       if (!row) throw new AppError('NOT_FOUND', { message: 'La oferta no está disponible.' });
       const images = await repository.findImages(id);
-      const { component, store, ...base } = toListItem(row, null);
+      const { component, store, ...base } = toListItem(row, null, imageUrl);
       return {
         ...base,
         description: row.description ?? null,

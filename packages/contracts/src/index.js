@@ -3,6 +3,7 @@ export { componentCategories, componentCategorySchema } from './catalog.js';
 export {
   PRIVACY_POLICY_VERSION,
   userRoleValues,
+  preferredCities,
   registerBodySchema,
   loginBodySchema,
   forgotBodySchema,

@@ -21,6 +21,7 @@
     "db:verify": "node tools/db.mjs verify",
     "db:migrate": "node tools/db.mjs migrate",
     "dev:approve-store": "node tools/db.mjs approve-store",
+    "check:services": "node tools/check-services.mjs",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",

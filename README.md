@@ -31,18 +31,20 @@ npm test                 # pruebas de todos los espacios de trabajo
 
 Se definen en un único archivo `.env` en la raíz del repositorio, que **se crea a mano en cada equipo y nunca se sube a git** (tampoco una plantilla). Todas son opcionales salvo `DATABASE_URL` cuando se use la base de datos.
 
-| Variable           | Valor por defecto        | Para qué                                                                                                                                           |
-| ------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`     | (ninguno)                | Conexión a PostgreSQL: `postgres://postgres:<clave>@localhost:5432/<nombre>`.                                                                      |
-| `PORT`             | `3000`                   | Puerto de la API.                                                                                                                                  |
-| `CORS_ORIGIN`      | `http://localhost:5173`  | Orígenes permitidos, separados por coma.                                                                                                           |
-| `LOG_LEVEL`        | `info`                   | Nivel de registro de la API.                                                                                                                       |
-| `JWT_SECRET`       | (aleatorio por arranque) | Secreto (mínimo 32 caracteres) para firmar los tokens de acceso. Sin él las sesiones se pierden al reiniciar la API; en producción es obligatorio. |
-| `ANALYTICS_SECRET` | (aleatorio por arranque) | Secreto (mínimo 16 caracteres) con el que se calcula el hash anónimo de sesión de los eventos.                                                     |
-| `WEB_URL`          | primer `CORS_ORIGIN`     | Dirección del frontend para los enlaces de los correos (recuperar contraseña). En desarrollo el correo se imprime en la consola de la API.         |
-| `STORAGE_DIR`      | `storage/` en la raíz    | Carpeta donde la API guarda las fotos que suben los vendedores (ignorada por git).                                                                 |
-| `NODE_ENV`         | `development`            | Entorno de ejecución.                                                                                                                              |
-| `VITE_USE_MOCKS`   | `false`                  | `true` hace que el navegador use los datos simulados (MSW) en vez de la API.                                                                       |
+| Variable                                                               | Valor por defecto                 | Para qué                                                                                                                                           |
+| ---------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                         | (ninguno)                         | Conexión a PostgreSQL: `postgres://postgres:<clave>@localhost:5432/<nombre>`.                                                                      |
+| `PORT`                                                                 | `3000`                            | Puerto de la API.                                                                                                                                  |
+| `CORS_ORIGIN`                                                          | `http://localhost:5173`           | Orígenes permitidos, separados por coma.                                                                                                           |
+| `LOG_LEVEL`                                                            | `info`                            | Nivel de registro de la API.                                                                                                                       |
+| `JWT_SECRET`                                                           | (aleatorio por arranque)          | Secreto (mínimo 32 caracteres) para firmar los tokens de acceso. Sin él las sesiones se pierden al reiniciar la API; en producción es obligatorio. |
+| `ANALYTICS_SECRET`                                                     | (aleatorio por arranque)          | Secreto (mínimo 16 caracteres) con el que se calcula el hash anónimo de sesión de los eventos.                                                     |
+| `WEB_URL`                                                              | primer `CORS_ORIGIN`              | Dirección del frontend para los enlaces de los correos (recuperar contraseña). En desarrollo el correo se imprime en la consola de la API.         |
+| `STORAGE_DIR`                                                          | `storage/` en la raíz             | Carpeta donde la API guarda las fotos que suben los vendedores (ignorada por git).                                                                 |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | (ninguno)                         | Si están las tres, las fotos se guardan en Cloudinary en vez del disco. Ver "Servicios externos".                                                  |
+| `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME`                   | (ninguno), (ninguno), `PcBuilder` | Con la clave y el remitente verificado en Brevo, los correos se envían de verdad. Ver "Servicios externos".                                        |
+| `NODE_ENV`                                                             | `development`                     | Entorno de ejecución.                                                                                                                              |
+| `VITE_USE_MOCKS`                                                       | `false`                           | `true` hace que el navegador use los datos simulados (MSW) en vez de la API.                                                                       |
 
 ### Cómo crear tu `.env`
 
@@ -58,6 +60,37 @@ Se definen en un único archivo `.env` en la raíz del repositorio, que **se cre
 5. Comprueba que git lo ignora: `git check-ignore .env` debe imprimir `.env`.
 
 El nombre de la base debe empezar por `hardware_validator`: el comando `db:reset` se niega a tocar cualquier otra.
+
+## Servicios externos (opcionales, con plan gratuito)
+
+Sin configurar nada, todo funciona en local: las fotos van a la carpeta `storage/` y los correos se imprimen en la consola de la API. Para usar servicios reales se agregan variables al `.env` (nunca al chat ni a git):
+
+**Fotos: [Cloudinary](https://cloudinary.com).** Crea una cuenta gratuita, entra al panel (Dashboard) y copia el _Cloud name_, la _API Key_ y el _API Secret_:
+
+```
+CLOUDINARY_CLOUD_NAME=tu_nube
+CLOUDINARY_API_KEY=123456789012345
+CLOUDINARY_API_SECRET=tu_secreto
+```
+
+**Correo: [Brevo](https://www.brevo.com).** El plan gratuito permite 300 correos al día y no pide dominio propio. Crea la cuenta, genera una clave en _SMTP y API → Claves de API_, agrega tu correo en _Remitentes_ y confírmalo con el mensaje que te llega:
+
+```
+BREVO_API_KEY=xkeysib-...
+MAIL_FROM_EMAIL=el_correo_que_verificaste@ejemplo.com
+MAIL_FROM_NAME=PcBuilder
+```
+
+Con un remitente de Gmail u otro correo gratuito, parte de los mensajes pueden caer en spam; con un dominio propio es más fiable.
+
+Después de guardar el `.env`, comprueba que todo responde (sube y borra una imagen de prueba y valida la clave y el remitente, sin imprimir secretos):
+
+```bash
+npm run check:services
+npm run check:services -- --send tu@correo.com
+```
+
+La segunda línea envía además un correo de prueba real. Reinicia la API (`npm run dev:api`) para que tome los cambios. Las fotos que ya estaban en `storage/` no se mueven solas a Cloudinary.
 
 ## Base de datos
 

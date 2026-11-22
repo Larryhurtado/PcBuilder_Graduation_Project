@@ -9,10 +9,10 @@ const MAGIC = {
 const UPLOAD_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png)$/;
 const iso = (value) => new Date(value).toISOString();
 
-/** Dirección pública de una foto guardada. */
-export const imageUrl = (key) => `/storage/${key}`;
+/** Dirección pública por defecto de una foto guardada (almacenamiento local). */
+const defaultImageUrl = (key) => `/storage/${key}`;
 
-function toSellerOffer(row) {
+function toSellerOffer(row, imageUrl) {
   return {
     offerId: row.offerId,
     status: row.status,
@@ -47,6 +47,8 @@ function toSellerOffer(row) {
  * }} deps `catalog` y `stores` son las fachadas públicas de esos módulos (regla M-1)
  */
 export function createSellerOffersService({ repository, catalog, stores, storage }) {
+  // Cada almacenamiento sabe cómo se ve la dirección pública de sus fotos
+  const imageUrl = storage.url ?? defaultImageUrl;
   async function requireStore(userId, { verified }) {
     const store = await stores.getStoreByOwner(userId);
     if (!store)
@@ -76,7 +78,7 @@ export function createSellerOffersService({ repository, catalog, stores, storage
   async function loadOwned(offerId, storeId) {
     const row = await repository.findOwned(offerId, storeId);
     if (!row) throw notFound();
-    return toSellerOffer(row);
+    return toSellerOffer(row, imageUrl);
   }
 
   return {
@@ -107,7 +109,7 @@ export function createSellerOffersService({ repository, catalog, stores, storage
 
     async list(userId) {
       const store = await requireStore(userId, { verified: false });
-      return (await repository.listByStore(store.id)).map(toSellerOffer);
+      return (await repository.listByStore(store.id)).map((row) => toSellerOffer(row, imageUrl));
     },
 
     async create(userId, body) {

@@ -342,6 +342,10 @@ Las formas de petición y respuesta están **[Propuestas]** hasta que Erick publ
 
 El correo lleva el enlace `{WEB_URL}/restablecer?token=…` (por defecto `http://localhost:5173`). **Todavía no hay proveedor de correo:** en desarrollo el mensaje se escribe en la consola donde corre `npm run dev:api` (ahí se copia el enlace); cuando se elija un servicio se cambia el adaptador sin tocar el resto. Un 401 de `/me/password` o `/me` con la contraseña mal puesta debe mostrarse como error del formulario.
 
+**Ciudad preferida [Implementado].** `GET /me`, el login y el registro devuelven `user.preferredCity` (`null` si no eligió; el campo es opcional en `userSchema`). `PATCH /me` acepta `{ preferredCity }` (junto con `fullName` o solo): una de `preferredCities` de `@hw/contracts` (**Cali, Bogotá, Barranquilla, Medellín**, con esa ortografía) o `null` para quitarla; cualquier otra da `422`. **La API solo la guarda**: no reordena `GET /offers`; el frontend la usa para preseleccionar el filtro `city`. La lista se amplía en `@hw/contracts` sin tocar la base.
+
+**Direcciones de las fotos.** Los campos `coverImageUrl`, `images[].url` y `logoUrl` son **URL completas listas para usar**. Con las fotos en disco son relativas (`/storage/...`, que el proxy de Vite reenvía a la API); con Cloudinary son absolutas (`https://res.cloudinary.com/...`) y vienen con formato y calidad automáticos. No hay que anteponerles nada. El flujo de subida (`presign` → `PUT` → crear) no cambia.
+
 **Ofertas destacadas:** `GET /offers/featured` ahora acepta `includeSpecs=true` (igual que `GET /offers`), así que el inicio puede usarlo.
 
 **Respuestas del motor:** las reglas de `results` pueden traer `message: null` y `parts` (categorías implicadas); `ruleResultSchema` lo acepta (con `null`, omitido o texto), así que ya no se rechaza la respuesta de `/compat/validate` ni la `evaluation` de los armados.

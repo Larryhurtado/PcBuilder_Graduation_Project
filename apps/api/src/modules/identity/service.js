@@ -5,7 +5,13 @@ import { ACCESS_TTL_SECONDS, REFRESH_TTL_SECONDS, hashToken, newRefreshToken } f
 /** Vigencia del enlace de recuperación (Diseño Integral: 15 minutos). */
 export const RESET_TTL_SECONDS = 15 * 60;
 
-const toPublicUser = (u) => ({ id: u.id, email: u.email, fullName: u.fullName, role: u.role });
+const toPublicUser = (u) => ({
+  id: u.id,
+  email: u.email,
+  fullName: u.fullName,
+  role: u.role,
+  preferredCity: u.preferredCity ?? null,
+});
 
 /**
  * Casos de uso de identidad: registro, login, refresco rotatorio, cierre de sesión y usuario actual.
@@ -110,9 +116,9 @@ export function createIdentityService({
       return toPublicUser(user);
     },
 
-    /** Edita el perfil (por ahora solo el nombre). */
-    async updateProfile(userId, { fullName }) {
-      const user = await repository.updateFullName(userId, fullName);
+    /** Edita el perfil: nombre y/o ciudad preferida (`null` la quita). */
+    async updateProfile(userId, patch) {
+      const user = await repository.updateProfile(userId, patch);
       if (!user) throw new AppError('UNAUTHENTICATED');
       return toPublicUser(user);
     },

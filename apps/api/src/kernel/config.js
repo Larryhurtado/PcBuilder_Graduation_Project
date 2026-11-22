@@ -20,10 +20,34 @@ const schema = z
     WEB_URL: z.string().url().optional(),
     // Carpeta donde se guardan las fotos subidas. Por defecto `storage/` en la raíz del repositorio.
     STORAGE_DIR: z.string().min(1).optional(),
+    // Fotos en Cloudinary. Con las tres variables las fotos se guardan allí; sin ellas, en disco.
+    CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
+    CLOUDINARY_API_KEY: z.string().min(1).optional(),
+    CLOUDINARY_API_SECRET: z.string().min(1).optional(),
+    // Correo con Brevo. Con BREVO_API_KEY y MAIL_FROM_EMAIL (remitente verificado en Brevo) se
+    // envían correos reales; sin ellas el mensaje se imprime en la consola de la API.
+    BREVO_API_KEY: z.string().min(1).optional(),
+    MAIL_FROM_EMAIL: z.string().email().optional(),
+    MAIL_FROM_NAME: z.string().min(1).max(60).default('PcBuilder'),
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.JWT_SECRET, {
     path: ['JWT_SECRET'],
     message: 'JWT_SECRET es obligatorio en producción',
+  })
+  .refine(
+    (env) => {
+      const set = [env.CLOUDINARY_CLOUD_NAME, env.CLOUDINARY_API_KEY, env.CLOUDINARY_API_SECRET];
+      return set.every(Boolean) || set.every((value) => !value);
+    },
+    {
+      path: ['CLOUDINARY_CLOUD_NAME'],
+      message:
+        'Cloudinary necesita CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET juntas',
+    },
+  )
+  .refine((env) => !env.BREVO_API_KEY || env.MAIL_FROM_EMAIL, {
+    path: ['MAIL_FROM_EMAIL'],
+    message: 'Con BREVO_API_KEY hace falta MAIL_FROM_EMAIL (el remitente verificado en Brevo)',
   });
 
 /**
@@ -31,5 +55,7 @@ const schema = z
  * @param {Record<string, string | undefined>} [env]
  */
 export function loadConfig(env = process.env) {
-  return schema.parse(env);
+  // Una variable vacía en el .env ("CLAVE=") se trata como no definida
+  const defined = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ''));
+  return schema.parse(defined);
 }

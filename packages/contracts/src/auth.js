@@ -5,6 +5,9 @@ export const PRIVACY_POLICY_VERSION = '2026-01';
 
 export const userRoleValues = ['buyer', 'seller', 'admin'];
 
+/** Ciudades que se pueden elegir como preferidas. Se amplía aquí, sin tocar la base de datos. */
+export const preferredCities = ['Cali', 'Bogotá', 'Barranquilla', 'Medellín'];
+
 const email = z
   .string()
   .trim()
@@ -54,6 +57,8 @@ export const userSchema = z.object({
   email: z.string(),
   fullName: z.string(),
   role: z.enum(userRoleValues),
+  /** Ciudad preferida del comprador; `null` si no eligió. Opcional para no romper respuestas anteriores. */
+  preferredCity: z.enum(preferredCities).nullish(),
 });
 
 /** Respuesta de register, login y refresh. El token de refresco viaja solo en la cookie. */
@@ -66,10 +71,17 @@ export const authResponseSchema = z.object({
 
 export const meResponseSchema = z.object({ user: userSchema });
 
-/** PATCH /me: por ahora solo el nombre. */
-export const updateMeBodySchema = z.strictObject({
-  fullName: z.string().trim().min(2).max(120),
-});
+/**
+ * PATCH /me: el nombre y/o la ciudad preferida (`null` la quita). Debe venir al menos un campo;
+ * una ciudad fuera de la lista da 422.
+ */
+export const updateMeBodySchema = z
+  .strictObject({
+    fullName: z.string().trim().min(2).max(120),
+    preferredCity: z.enum(preferredCities).nullable(),
+  })
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, { message: 'Envía al menos un campo' });
 
 /** POST /me/password: la contraseña actual y la nueva (con las reglas del registro). */
 export const changePasswordBodySchema = z.strictObject({
