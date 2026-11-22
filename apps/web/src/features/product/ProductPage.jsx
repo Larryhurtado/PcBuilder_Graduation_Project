@@ -18,6 +18,7 @@ import Alternatives from './Alternatives.jsx';
 import CompatBanner from './CompatBanner.jsx';
 import ProductGallery from './ProductGallery.jsx';
 import ProductOffers from './ProductOffers.jsx';
+import OfferNotes from './OfferNotes.jsx';
 import { useComponent, useComponentOffers } from './queries.js';
 import SpecsTable from './SpecsTable.jsx';
 
@@ -285,6 +286,7 @@ export default function ProductPage() {
 
           <CompatBanner component={component} parts={parts} />
           <SpecsTable component={component} />
+          <OfferNotes offer={selected} showStore={offers.length > 1} />
         </div>
       </div>
 
