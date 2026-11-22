@@ -5,12 +5,16 @@ import { updateMyStore } from '../seller/api.js';
 import {
   createSellerOffer,
   deleteSellerOffer,
+  exportInventoryCsv,
   getCatalogBrands,
   getCatalogModels,
   getAnalyticsSummary,
+  getByHour,
   getMyStore,
   getSellerOffers,
+  importInventoryCsv,
   getSupportNumber,
+  getTopOffers,
   getVerificationStatus,
   setSellerOfferStatus,
   updateSellerOffer,
@@ -202,5 +206,48 @@ export function useRemoveLogo(userId) {
   return useMutation({
     mutationFn: () => updateMyStore({ logoKey: null }),
     onSuccess: (store) => client.setQueryData(['seller', userId, 'store'], store),
+  });
+}
+
+/** Baja el inventario completo como CSV. */
+export function useExportCsv() {
+  return useMutation({ mutationFn: exportInventoryCsv });
+}
+
+/**
+ * Importa un CSV. `dryRun` solo valida y cuenta; una importación real renueva el inventario y el
+ * resumen del dashboard.
+ */
+export function useImportCsv(userId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ text, dryRun }) => importInventoryCsv(text, { dryRun }),
+    onSuccess: (result) => {
+      if (result.dryRun) return;
+      queryClient.invalidateQueries({ queryKey: ['seller', userId, 'offers'] });
+      queryClient.invalidateQueries({ queryKey: ['seller', userId, 'analytics'] });
+    },
+  });
+}
+
+/** Las ofertas con más clics y visitas de un rango. */
+export function useTopOffers(userId, range) {
+  return useQuery({
+    queryKey: ['seller', userId, 'analytics', 'top', range.from, range.to],
+    queryFn: ({ signal }) => getTopOffers({ ...range, limit: 5, signal }),
+    enabled: Boolean(userId),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+}
+
+/** Visitas y clics por hora del día de un rango. */
+export function useByHour(userId, range) {
+  return useQuery({
+    queryKey: ['seller', userId, 'analytics', 'hours', range.from, range.to],
+    queryFn: ({ signal }) => getByHour({ ...range, signal }),
+    enabled: Boolean(userId),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
   });
 }

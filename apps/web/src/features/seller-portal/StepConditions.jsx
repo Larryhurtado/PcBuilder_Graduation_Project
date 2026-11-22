@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { formatCOP } from '../../shared/lib/format.js';
-import Icon from '../../shared/ui/Icon.jsx';
 import { useComponentOffers } from '../product/queries.js';
 import { parsePrice } from './PriceCell.jsx';
 import {
@@ -67,7 +66,7 @@ export function PriceReference({ componentId, price }) {
   );
 }
 
-/** Paso 2: precio, condición, garantía y notas (stock y SKU llegarán con la API). */
+/** Paso 2: precio, condición, garantía, existencias, SKU y notas. */
 export default function StepConditions({
   draft,
   errors,
@@ -168,11 +167,37 @@ export default function StepConditions({
             {...invalid('pub-garantia', errors.warranty)}
           />
         </Field>
-        <Field id="pub-stock" label="Stock en sede" badge="Próximamente" hint="Aún no disponible.">
-          <input id="pub-stock" disabled placeholder="—" className={`${inputClass} ${okBorder}`} />
+        <Field
+          id="pub-stock"
+          label="Existencias"
+          badge="Opcional"
+          error={errors.stock}
+          hint="Déjalo vacío si no llevas el control. Con 0 la oferta se oculta del catálogo."
+        >
+          <input
+            id="pub-stock"
+            inputMode="numeric"
+            value={draft.stock}
+            placeholder="Sin control"
+            onChange={(event) => onChange({ stock: event.target.value })}
+            className={`tnum ${style(errors.stock)}`}
+            {...invalid('pub-stock', errors.stock)}
+          />
         </Field>
-        <Field id="pub-sku" label="SKU interno" badge="Próximamente" hint="Aún no disponible.">
-          <input id="pub-sku" disabled placeholder="—" className={`${inputClass} ${okBorder}`} />
+        <Field
+          id="pub-sku"
+          label="SKU interno"
+          badge="Opcional"
+          error={errors.sku}
+          hint="Tu código para ubicar el producto."
+        >
+          <input
+            id="pub-sku"
+            value={draft.sku}
+            onChange={(event) => onChange({ sku: event.target.value })}
+            className={style(errors.sku)}
+            {...invalid('pub-sku', errors.sku)}
+          />
         </Field>
       </div>
 
@@ -196,10 +221,6 @@ export default function StepConditions({
       <StepActions onBack={onBack}>
         <PrimaryButton onClick={onNext}>Continuar a galería de fotos</PrimaryButton>
       </StepActions>
-      <p className="flex items-start gap-1 text-body-sm text-outline">
-        <Icon name="info" className="mt-0.5 text-[16px]" />
-        El stock y el SKU se podrán registrar cuando el servicio los soporte.
-      </p>
     </section>
   );
 }

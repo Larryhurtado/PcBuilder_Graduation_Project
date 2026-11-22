@@ -55,10 +55,10 @@ const unverified = () =>
   );
 
 describe('Inventario: encabezado', () => {
-  it('muestra el título, la carga masiva deshabilitada y el botón de publicar', async () => {
+  it('muestra el título, la carga masiva y el botón de publicar', async () => {
     await open();
     expect(document.title).toBe('Inventario · PcBuilder');
-    expect(screen.getByRole('button', { name: /Carga masiva \(CSV\)/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Carga masiva \(CSV\)/ })).toBeEnabled();
     const main = within(screen.getByRole('main'));
     expect(await main.findByRole('link', { name: 'Publicar producto' })).toHaveAttribute(
       'href',
@@ -557,5 +557,66 @@ describe('Inventario: foto de portada', () => {
     const row = rows()[0];
     expect(row.querySelector('img')).toBeNull();
     expect(row.querySelector('svg')).not.toBeNull();
+  });
+});
+
+describe('Inventario: existencias, SKU y borradores', () => {
+  const base = (id, extra) => ({
+    offerId: id,
+    status: 'active',
+    priceCop: first.priceCop,
+    condition: first.condition,
+    warrantyMonths: first.warrantyMonths,
+    description: null,
+    publishedAt: first.publishedAt,
+    updatedAt: first.publishedAt,
+    component: {
+      id: first.component.id,
+      category: first.component.category,
+      brand: first.component.brand,
+      model: first.component.model,
+      displayName: first.component.displayName,
+    },
+    images: [],
+    ...extra,
+  });
+  const listing = (...items) =>
+    server.use(http.get(route('/seller/offers'), () => HttpResponse.json({ items })));
+  const ids = [
+    'b0000000-0000-4000-8000-000000000001',
+    'b0000000-0000-4000-8000-000000000002',
+    'b0000000-0000-4000-8000-000000000003',
+  ];
+
+  it('muestra el SKU y las existencias bajo el nombre', async () => {
+    listing(base(ids[0], { sku: 'RYZ-76', stock: 4, outOfStock: false }));
+    await open();
+    await loaded();
+    expect(rows()[0]).toHaveTextContent('SKU RYZ-76 · 4 en existencias');
+    expect(rows()[0]).toHaveTextContent('Visible');
+  });
+
+  it('una oferta activa sin existencias se ve oculta del catálogo', async () => {
+    listing(base(ids[1], { stock: 0, outOfStock: true }));
+    await open();
+    await loaded();
+    expect(rows()[0]).toHaveTextContent('Sin existencias');
+    expect(rows()[0]).not.toHaveTextContent('Visible');
+    expect(rows()[0]).not.toHaveTextContent('0 en existencias');
+  });
+
+  it('un borrador se ve como borrador, no como pausado', async () => {
+    listing(base(ids[2], { status: 'draft' }));
+    await open();
+    await loaded();
+    expect(rows()[0]).toHaveTextContent('Borrador');
+    expect(rows()[0]).not.toHaveTextContent('Pausado');
+  });
+
+  it('sin SKU ni control de existencias no inventa nada', async () => {
+    listing(base(ids[0], { sku: null, stock: null }));
+    await open();
+    await loaded();
+    expect(rows()[0]).not.toHaveTextContent(/SKU|en existencias/);
   });
 });

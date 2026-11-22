@@ -295,14 +295,35 @@ describe('Dashboard: tarjetas laterales', () => {
     expect(await screen.findByText('Todo tu catálogo está visible')).toBeInTheDocument();
   });
 
-  it('lo que depende del backend queda deshabilitado como "Próximamente"', async () => {
+  it('"Productos con más clics" lista las ofertas con sus clics y visitas', async () => {
     await open();
-    const top = screen.getByRole('region', { name: 'Productos con más clics' });
-    expect(within(top).getByText('Próximamente')).toBeInTheDocument();
+    const top = within(await screen.findByRole('region', { name: 'Productos con más clics' }));
+    const items = await top.findAllByRole('listitem');
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.length).toBeLessThanOrEqual(5);
+    expect(items[0]).toHaveTextContent('Clics');
+    expect(items[0]).toHaveTextContent('Visitas');
+  });
+
+  it('la sincronización por lote enlaza a la carga masiva del inventario', async () => {
+    await open();
     expect(
-      screen.getByRole('button', { name: /Actualizar inventario masivo \(CSV\)/ }),
-    ).toBeDisabled();
+      screen.getByRole('link', { name: /Actualizar inventario masivo \(CSV\)/ }),
+    ).toHaveAttribute('href', '/vendedor/inventario?carga=csv');
+  });
+
+  it('el WhatsApp de soporte sigue deshabilitado sin número y se activa con uno', async () => {
+    await open();
     expect(screen.getByRole('button', { name: /WhatsApp de soporte/ })).toBeDisabled();
+  });
+
+  it('con número de soporte, abre el chat de soporte', async () => {
+    server.use(
+      http.get(route('/support'), () => HttpResponse.json({ whatsappE164: '+573001234567' })),
+    );
+    await open();
+    const link = await screen.findByRole('link', { name: /WhatsApp de soporte/ });
+    expect(link.getAttribute('href')).toContain('https://wa.me/573001234567?text=');
   });
 });
 

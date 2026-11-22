@@ -18,6 +18,8 @@ export const emptyDraft = {
   price: '',
   condition: 'new',
   warranty: '12',
+  stock: '',
+  sku: '',
   notes: '',
 };
 
@@ -32,6 +34,22 @@ export function parseWarranty(text) {
   if (!/^\d+$/.test(clean)) return null;
   const value = Number(clean);
   return value <= 120 ? value : null;
+}
+
+export const STOCK_MAX = 1_000_000;
+export const SKU_MAX = 60;
+
+/**
+ * Existencias: vacío es "sin control de existencias" (null); si no, un entero de 0 a 1.000.000.
+ * Devuelve undefined si el texto no sirve.
+ * @returns {number | null | undefined}
+ */
+export function parseStock(text) {
+  const clean = String(text).trim().replace(/\./g, '');
+  if (clean === '') return null;
+  if (!/^\d+$/.test(clean)) return undefined;
+  const value = Number(clean);
+  return value <= STOCK_MAX ? value : undefined;
 }
 
 /**
@@ -53,6 +71,10 @@ export function stepErrors(step, draft) {
     if (parseWarranty(draft.warranty) === null) {
       errors.warranty = 'Escribe los meses de garantía, entre 0 y 120';
     }
+    if (parseStock(draft.stock) === undefined) {
+      errors.stock = 'Un entero de 0 a 1.000.000, o déjalo vacío si no llevas el control';
+    }
+    if (draft.sku.trim().length > SKU_MAX) errors.sku = `Máximo ${SKU_MAX} caracteres`;
     if (draft.notes.trim().length > 1000) errors.notes = 'Máximo 1000 caracteres';
   }
   return errors;
@@ -66,6 +88,8 @@ export function draftFromOffer(offer) {
     price: offer.priceCop.toLocaleString('es-CO'),
     condition: offer.condition,
     warranty: String(offer.warrantyMonths),
+    stock: offer.stock == null ? '' : String(offer.stock),
+    sku: offer.sku ?? '',
     notes: offer.description ?? '',
   };
 }
@@ -92,6 +116,8 @@ export function toEditBody(draft, offer) {
   if (next.priceCop !== offer.priceCop) body.priceCop = next.priceCop;
   if (next.warrantyMonths !== offer.warrantyMonths) body.warrantyMonths = next.warrantyMonths;
   if (next.description !== offer.description) body.description = next.description;
+  if (next.stock !== (offer.stock ?? null)) body.stock = next.stock;
+  if (next.sku !== (offer.sku ?? null)) body.sku = next.sku;
   return body;
 }
 
@@ -103,6 +129,8 @@ export function toOfferBody(draft) {
     priceCop: parsePrice(draft.price),
     condition: draft.condition,
     warrantyMonths: parseWarranty(draft.warranty),
+    stock: parseStock(draft.stock),
+    sku: draft.sku.trim() === '' ? null : draft.sku.trim(),
     description: notes === '' ? null : notes,
   };
 }

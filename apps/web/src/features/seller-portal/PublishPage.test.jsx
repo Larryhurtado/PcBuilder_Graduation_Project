@@ -181,11 +181,19 @@ describe('Publicar: paso 2, condiciones', () => {
     expect(screen.getByRole('radio', { name: /Usado/ })).toBeChecked();
   });
 
-  it('stock y SKU están deshabilitados como "Próximamente"', async () => {
+  it('existencias y SKU son opcionales y se validan', async () => {
     const { user } = await open();
     await toConditions(user);
-    expect(screen.getByLabelText(/Stock en sede/)).toBeDisabled();
-    expect(screen.getByLabelText(/SKU interno/)).toBeDisabled();
+    const stock = screen.getByLabelText(/Existencias/);
+    expect(stock).toBeEnabled();
+    expect(screen.getByLabelText(/SKU interno/)).toBeEnabled();
+    expect(stock).toHaveValue('');
+    await user.type(stock, 'muchas');
+    await user.click(screen.getByRole('button', { name: /Continuar a galería de fotos/ }));
+    expect(await screen.findByText(/Un entero de 0 a 1\.000\.000/)).toBeInTheDocument();
+    await user.clear(stock);
+    await user.type(stock, '0');
+    expect(screen.getByText(/Con 0 la oferta se oculta del catálogo/)).toBeInTheDocument();
   });
 
   it('valida precio, garantía y largo de las notas', async () => {

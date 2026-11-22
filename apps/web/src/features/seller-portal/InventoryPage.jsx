@@ -1,17 +1,17 @@
 import { componentCategories } from '@hw/contracts';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { ApiError, getErrorMessage } from '../../shared/api/client.js';
 import { PLATFORM_NAME } from '../../shared/config.js';
 import { formatCOP } from '../../shared/lib/format.js';
 import { categoryLabels } from '../../shared/lib/specs.js';
 import { notify } from '../../shared/notices.js';
 import { useSession } from '../../shared/session/useSession.js';
-import ComingSoonButton from '../../shared/ui/ComingSoonButton.jsx';
 import ConfirmDialog from '../../shared/ui/ConfirmDialog.jsx';
 import ErrorNotice from '../../shared/ui/ErrorNotice.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
 import SearchField from '../../shared/ui/SearchField.jsx';
+import CsvDialog from './CsvDialog.jsx';
 import { filterOffers, PAGE_SIZE, pageWindow, summarize } from './inventory.js';
 import { Delta, Kpi } from './kpi.jsx';
 import OfferRow, { COLUMNS } from './OfferRow.jsx';
@@ -146,6 +146,9 @@ export default function InventoryPage() {
   const [status, setStatus] = useState('');
   const [category, setCategory] = useState('');
   const [page, setPage] = useState(1);
+  const [params, setParams] = useSearchParams();
+  // El dashboard enlaza aquí con ?carga=csv para abrir la carga masiva
+  const [csvOpen, setCsvOpen] = useState(() => params.get('carga') === 'csv');
   const [deleting, setDeleting] = useState(null);
   const [deleteError, setDeleteError] = useState(null);
 
@@ -206,11 +209,14 @@ export default function InventoryPage() {
         </div>
         <div className="flex flex-col gap-space-xs lg:items-end">
           <div className="flex flex-wrap gap-space-xs">
-            <ComingSoonButton
-              icon="upload_file"
-              label="Carga masiva (CSV)"
-              className="h-14 border border-outline-variant px-4 text-on-surface"
-            />
+            <button
+              type="button"
+              onClick={() => setCsvOpen(true)}
+              className="flex h-14 items-center gap-2 rounded-xl border border-outline-variant px-4 text-label-md text-on-surface transition-colors hover:bg-surface-variant"
+            >
+              <Icon name="upload_file" className="text-[18px]" />
+              Carga masiva (CSV)
+            </button>
             {approved ? (
               <Link
                 to="/vendedor/publicar"
@@ -436,6 +442,20 @@ export default function InventoryPage() {
           </div>
         </section>
       )}
+
+      <CsvDialog
+        open={csvOpen}
+        onClose={() => {
+          setCsvOpen(false);
+          if (params.has('carga')) {
+            const next = new URLSearchParams(params);
+            next.delete('carga');
+            setParams(next, { replace: true });
+          }
+        }}
+        userId={user?.id}
+        canImport={approved}
+      />
 
       <ConfirmDialog
         open={Boolean(deleting)}
