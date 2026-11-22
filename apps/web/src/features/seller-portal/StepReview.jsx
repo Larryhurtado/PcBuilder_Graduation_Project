@@ -8,7 +8,7 @@ import ConditionChip from '../../shared/ui/ConditionChip.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
 import { StepActions } from './PublishFields.jsx';
 import { parsePrice } from './PriceCell.jsx';
-import { parseWarranty } from './publish.js';
+import { parseStock, parseWarranty } from './publish.js';
 
 const PHOTO_STATUS = {
   ready: 'Lista',
@@ -64,11 +64,14 @@ export default function StepReview({
   editing = false,
 }) {
   const duplicate = error instanceof ApiError && error.code === 'OFFER_DUPLICATE';
+  const stock = parseStock(draft.stock);
   const rows = [
     ['Componente canónico', `${component.displayName} · ${categoryLabels[component.category]}`],
     ['Precio asignado', formatCOP(parsePrice(draft.price) ?? 0)],
     ['Condición', draft.condition === 'new' ? 'Nuevo (sellado de fábrica)' : 'Usado (garantizado)'],
     ['Garantía', formatWarranty(parseWarranty(draft.warranty) ?? 0)],
+    ['Existencias', stock == null ? 'Sin control' : String(stock)],
+    ...(draft.sku.trim() ? [['SKU', draft.sku.trim()]] : []),
     ['Fotos', photos.length === 0 ? 'Sin fotos' : `${photos.length} de 5`],
     ['Notas', draft.notes.trim() || 'Sin notas'],
   ];

@@ -19,6 +19,8 @@ import {
 } from './metrics.js';
 import { useAnalytics } from './queries.js';
 import RangeSelector from './RangeSelector.jsx';
+import HourlyActivity from './HourlyActivity.jsx';
+import TopOffersCard from './TopOffersCard.jsx';
 import {
   DEFAULT_RANGE,
   fillDays,
@@ -467,26 +469,10 @@ export default function MetricsPage() {
         </>
       )}
 
+      <HourlyActivity range={range} />
+
       <div className="grid items-start gap-space-md lg:grid-cols-2">
-        <section aria-labelledby="top-titulo" className={`${card} space-y-space-md`}>
-          <div className="flex items-start justify-between gap-space-sm">
-            <div>
-              <h2 id="top-titulo" className="text-headline-sm text-on-surface">
-                Productos con más clics
-              </h2>
-              <p className="text-body-sm text-on-surface-variant">
-                Las piezas de tu catálogo con más intención de compra.
-              </p>
-            </div>
-            <span className="rounded-full bg-surface px-3 py-1 text-label-sm text-on-surface-variant">
-              Próximamente
-            </span>
-          </div>
-          <p className="rounded-xl bg-surface p-space-md text-body-sm text-on-surface-variant">
-            Todavía no medimos los clics por producto. Por ahora puedes ver los totales y la
-            evolución diaria.
-          </p>
-        </section>
+        <TopOffersCard range={range} />
 
         <section aria-labelledby="medimos-titulo" className={`${card} space-y-space-sm`}>
           <h2 id="medimos-titulo" className="text-headline-sm text-on-surface">

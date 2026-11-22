@@ -34,6 +34,8 @@ export default function OfferRow({
   const { component } = offer;
   const name = component.displayName;
   const active = offer.status === 'active';
+  const draft = offer.status === 'draft';
+  const outOfStock = active && offer.outOfStock === true;
 
   return (
     <li
@@ -52,6 +54,16 @@ export default function OfferRow({
             </span>
             {categoryLabels[component.category] ?? component.category}
           </p>
+          {(offer.sku || (offer.stock != null && !outOfStock)) && (
+            <p className="tnum text-body-sm text-outline">
+              {[
+                offer.sku ? `SKU ${offer.sku}` : null,
+                offer.stock != null && !outOfStock ? `${offer.stock} en existencias` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
         </div>
       </div>
 
@@ -97,10 +109,27 @@ export default function OfferRow({
             />
           </span>
           <span
-            className={`flex items-center gap-1 ${active ? 'text-compatible' : 'text-on-surface-variant'}`}
+            className={`flex items-center gap-1 ${
+              outOfStock
+                ? 'text-unverifiable'
+                : active
+                  ? 'text-compatible'
+                  : 'text-on-surface-variant'
+            }`}
           >
-            <Icon name={active ? 'check_circle' : 'pause_circle'} className="text-[16px]" />
-            {active ? 'Visible' : 'Pausado'}
+            <Icon
+              name={
+                outOfStock
+                  ? 'inventory_2'
+                  : active
+                    ? 'check_circle'
+                    : draft
+                      ? 'edit_note'
+                      : 'pause_circle'
+              }
+              className="text-[16px]"
+            />
+            {outOfStock ? 'Sin existencias' : active ? 'Visible' : draft ? 'Borrador' : 'Pausado'}
           </span>
         </button>
       </div>

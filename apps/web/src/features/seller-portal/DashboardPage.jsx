@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { getErrorMessage } from '../../shared/api/client.js';
 import { PLATFORM_NAME } from '../../shared/config.js';
+import { buildSupportWhatsAppUrl } from '../../shared/lib/whatsapp.js';
 import { useSession } from '../../shared/session/useSession.js';
 import ComingSoonButton from '../../shared/ui/ComingSoonButton.jsx';
 import ErrorNotice from '../../shared/ui/ErrorNotice.jsx';
@@ -9,7 +10,8 @@ import Icon from '../../shared/ui/Icon.jsx';
 import ActivityChart, { METRICS } from './ActivityChart.jsx';
 import { Delta, Kpi, card, number, percent } from './kpi.jsx';
 import RangeSelector from './RangeSelector.jsx';
-import { useAnalytics, useMyStore, useVerificationStatus } from './queries.js';
+import TopOffersCard from './TopOffersCard.jsx';
+import { useAnalytics, useMyStore, useSupportNumber, useVerificationStatus } from './queries.js';
 import {
   DEFAULT_RANGE,
   fillDays,
@@ -34,6 +36,11 @@ export default function DashboardPage() {
   const previous = useMemo(() => previousRange(range), [range]);
 
   const store = useMyStore(user?.id);
+  const support = useSupportNumber();
+  const supportUrl = buildSupportWhatsAppUrl({
+    phoneE164: support.data,
+    storeName: store.data?.tradeName ?? 'mi tienda',
+  });
   const verification = useVerificationStatus(user?.id);
   const current = useAnalytics(user?.id, range);
   const before = useAnalytics(user?.id, previous);
@@ -255,32 +262,7 @@ export default function DashboardPage() {
       </section>
 
       <div className="grid items-start gap-space-md lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <section aria-labelledby="top-titulo" className={`${card} space-y-space-md`}>
-          <div className="flex items-start justify-between gap-space-sm">
-            <div>
-              <h2 id="top-titulo" className="text-headline-sm text-on-surface">
-                Productos con más clics
-              </h2>
-              <p className="text-body-sm text-on-surface-variant">
-                Las piezas de tu catálogo con más intención de compra.
-              </p>
-            </div>
-            <span className="rounded-full bg-surface px-3 py-1 text-label-sm text-on-surface-variant">
-              Próximamente
-            </span>
-          </div>
-          <p className="rounded-xl bg-surface p-space-md text-body-sm text-on-surface-variant">
-            Todavía no medimos los clics por producto: por ahora el panel muestra los totales y la
-            evolución diaria. Mientras tanto, gestiona tus ofertas desde el inventario.
-          </p>
-          <Link
-            to="/vendedor/inventario"
-            className="inline-flex min-h-11 items-center gap-1 text-label-md font-semibold text-primary hover:underline"
-          >
-            Ver catálogo completo
-            <Icon name="arrow_forward" className="text-[16px]" />
-          </Link>
-        </section>
+        <TopOffersCard range={range} withLink />
 
         <div className="space-y-space-md">
           <section aria-label="Ofertas pausadas" className={`${card} space-y-space-sm`}>
@@ -331,11 +313,13 @@ export default function DashboardPage() {
             <p className="text-body-sm text-on-surface-variant">
               Importa o exporta tu catálogo completo con precios actualizados.
             </p>
-            <ComingSoonButton
-              icon="upload_file"
-              label="Actualizar inventario masivo (CSV)"
-              className="h-14 w-full border border-outline-variant px-4 text-on-surface"
-            />
+            <Link
+              to="/vendedor/inventario?carga=csv"
+              className="flex h-14 w-full items-center justify-center gap-2 rounded-xl border border-outline-variant px-4 text-label-md text-on-surface transition-colors hover:bg-surface-variant"
+            >
+              <Icon name="upload_file" className="text-[18px]" />
+              Actualizar inventario masivo (CSV)
+            </Link>
           </section>
 
           <section aria-labelledby="ayuda-titulo" className={`${card} space-y-space-sm`}>
@@ -343,11 +327,23 @@ export default function DashboardPage() {
               Mesa de ayuda B2B
             </h2>
             <p className="text-body-sm text-on-surface-variant">Atención técnica directa.</p>
-            <ComingSoonButton
-              icon="support_agent"
-              label="WhatsApp de soporte"
-              className="h-14 w-full border border-outline-variant px-4 text-on-surface"
-            />
+            {supportUrl ? (
+              <a
+                href={supportUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-14 w-full items-center justify-center gap-2 rounded-xl border border-outline-variant px-4 text-label-md text-on-surface transition-colors hover:bg-surface-variant"
+              >
+                <Icon name="support_agent" className="text-[18px]" />
+                WhatsApp de soporte
+              </a>
+            ) : (
+              <ComingSoonButton
+                icon="support_agent"
+                label="WhatsApp de soporte"
+                className="h-14 w-full border border-outline-variant px-4 text-on-surface"
+              />
+            )}
           </section>
         </div>
       </div>

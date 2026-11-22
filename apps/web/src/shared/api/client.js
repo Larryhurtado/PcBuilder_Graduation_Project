@@ -46,8 +46,9 @@ function buildUrl(path, query) {
  * Lanza ApiError ante cualquier fallo, incluidos los de red. Si hay sesión envía el token de
  * acceso; ante `401 TOKEN_EXPIRED` renueva la sesión UNA vez y repite la petición.
  * @param {string} path
- * @param {{ method?: string, query?: Record<string, unknown>, body?: unknown, rawBody?: Blob, signal?: AbortSignal }} [options]
- * `rawBody` envía el archivo tal cual (con su propio Content-Type) en lugar de JSON.
+ * @param {{ method?: string, query?: Record<string, unknown>, body?: unknown, rawBody?: Blob, as?: 'json' | 'text', signal?: AbortSignal }} [options]
+ * `rawBody` envía el archivo tal cual (con su propio Content-Type) en lugar de JSON. `as: 'text'` devuelve
+ * el cuerpo como texto (para descargar un CSV); los errores siguen llegando como JSON.
  */
 export async function apiFetch(path, options = {}) {
   try {
@@ -61,7 +62,7 @@ export async function apiFetch(path, options = {}) {
   }
 }
 
-async function send(path, { method = 'GET', query, body, rawBody, signal } = {}) {
+async function send(path, { method = 'GET', query, body, rawBody, as = 'json', signal } = {}) {
   const token = getAccessToken();
   let response;
   try {
@@ -70,7 +71,7 @@ async function send(path, { method = 'GET', query, body, rawBody, signal } = {})
       signal,
       credentials: 'include',
       headers: {
-        Accept: 'application/json',
+        Accept: as === 'text' ? 'text/csv, application/json' : 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(rawBody ? { 'Content-Type': rawBody.type } : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -83,6 +84,7 @@ async function send(path, { method = 'GET', query, body, rawBody, signal } = {})
   }
 
   if (response.status === 204) return null;
+  if (as === 'text' && response.ok) return response.text();
 
   const payload = await response.json().catch(() => null);
 

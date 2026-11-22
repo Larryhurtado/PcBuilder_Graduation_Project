@@ -274,3 +274,34 @@ describe('Publicar: cancelar', () => {
     await goesToInventory(router);
   });
 });
+
+describe('Publicar: existencias y SKU al editar', () => {
+  it('cambiar las existencias y el SKU envía solo eso', async () => {
+    withImages();
+    const calls = capturePatch();
+    const { user } = await openEdit();
+    await user.type(screen.getByLabelText(/Existencias/), '8');
+    await user.type(screen.getByLabelText(/SKU interno/), 'RYZ-76');
+    await toReview(user);
+    await user.click(screen.getByRole('button', { name: /Guardar cambios/ }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toEqual({ stock: 8, sku: 'RYZ-76' });
+  });
+
+  it('vaciar las existencias las deja sin control (null)', async () => {
+    server.use(
+      http.get(route('/seller/offers'), () =>
+        HttpResponse.json({ items: [{ ...stored(), stock: 3, sku: null }] }),
+      ),
+    );
+    const calls = capturePatch();
+    const { user } = await openEdit();
+    const stock = screen.getByLabelText(/Existencias/);
+    expect(stock).toHaveValue('3');
+    await user.clear(stock);
+    await toReview(user);
+    await user.click(screen.getByRole('button', { name: /Guardar cambios/ }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toEqual({ stock: null });
+  });
+});

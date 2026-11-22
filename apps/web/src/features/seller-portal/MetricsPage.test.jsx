@@ -277,12 +277,105 @@ describe('Métricas: sin datos y lo que falta', () => {
     expect(kpis().getAllByText('—').length).toBeGreaterThan(0);
   });
 
-  it('"Productos con más clics" queda como "Próximamente"', async () => {
+  it('"Productos con más clics" lista las ofertas ordenadas y marca las dadas de baja', async () => {
     known();
+    server.use(
+      http.get(route('/seller/analytics/top-offers'), () =>
+        HttpResponse.json({
+          items: [
+            {
+              offerId: 'a0000000-0000-4000-8000-000000000001',
+              views: 120,
+              whatsappClicks: 15,
+              displayName: 'AMD Ryzen 5 7600',
+              category: 'cpu',
+              priceCop: 849000,
+              status: 'active',
+            },
+            {
+              offerId: 'a0000000-0000-4000-8000-000000000002',
+              views: 40,
+              whatsappClicks: 3,
+              displayName: null,
+              category: null,
+              priceCop: null,
+              status: 'deleted',
+            },
+          ],
+        }),
+      ),
+    );
     await open();
     await loaded();
     const top = within(screen.getByRole('region', { name: 'Productos con más clics' }));
-    expect(top.getByText('Próximamente')).toBeInTheDocument();
+    const items = await top.findAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('AMD Ryzen 5 7600');
+    expect(items[0]).toHaveTextContent('Procesadores');
+    expect(items[0]).toHaveTextContent('15');
+    expect(items[0]).toHaveTextContent('120');
+    expect(items[1]).toHaveTextContent('Oferta dada de baja');
+    expect(items[1]).toHaveTextContent('Dada de baja');
+  });
+
+  it('sin visitas por producto lo dice', async () => {
+    known();
+    server.use(
+      http.get(route('/seller/analytics/top-offers'), () => HttpResponse.json({ items: [] })),
+    );
+    await open();
+    await loaded();
+    expect(
+      await screen.findByText(/Todavía no hay visitas ni clics por producto/),
+    ).toBeInTheDocument();
+  });
+
+  it('si no cargan los productos con más clics ofrece reintentar', async () => {
+    known();
+    server.use(http.get(route('/seller/analytics/top-offers'), () => HttpResponse.error()));
+    await open();
+    await loaded();
+    const top = within(screen.getByRole('region', { name: 'Productos con más clics' }));
+    expect(await top.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+  });
+
+  it('"Actividad por hora" destaca las horas con más clics y lista las 24 horas', async () => {
+    known();
+    server.use(
+      http.get(route('/seller/analytics/by-hour'), () =>
+        HttpResponse.json({
+          hours: Array.from({ length: 24 }, (_, hour) => ({
+            hour,
+            views: hour === 20 ? 50 : hour === 9 ? 30 : 2,
+            whatsappClicks: hour === 20 ? 12 : hour === 9 ? 7 : hour === 0 ? 1 : 0,
+          })),
+        }),
+      ),
+    );
+    await open();
+    await loaded();
+    const hours = within(screen.getByRole('region', { name: 'Actividad por hora' }));
+    expect(await hours.findByText(/Más clics a WhatsApp/)).toHaveTextContent(
+      'Más clics a WhatsApp: 8 p. m. (12), 9 a. m. (7), 12 a. m. (1).',
+    );
+    expect(hours.getByRole('list', { name: 'Visitas por hora' }).children).toHaveLength(24);
+    expect(hours.getByText('8 p. m.: 50 visitas y 12 clics')).toBeInTheDocument();
+  });
+
+  it('sin actividad por hora lo dice y no inventa horas pico', async () => {
+    known();
+    server.use(
+      http.get(route('/seller/analytics/by-hour'), () =>
+        HttpResponse.json({
+          hours: Array.from({ length: 24 }, (_, hour) => ({ hour, views: 0, whatsappClicks: 0 })),
+        }),
+      ),
+    );
+    await open();
+    await loaded();
+    const hours = within(screen.getByRole('region', { name: 'Actividad por hora' }));
+    expect(await hours.findByText('Todavía no hay actividad en estas fechas.')).toBeInTheDocument();
+    expect(hours.queryByText(/Más clics a WhatsApp/)).not.toBeInTheDocument();
   });
 
   it('explica cómo se cuentan las visitas y los clics', async () => {

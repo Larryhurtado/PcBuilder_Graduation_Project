@@ -1,10 +1,13 @@
 import {
   analyticsSummarySchema,
+  byHourResponseSchema,
+  importResponseSchema,
   presignResponseSchema,
   sellerOfferResponseSchema,
   sellerOffersResponseSchema,
   storeResponseSchema,
   supportResponseSchema,
+  topOffersResponseSchema,
   verificationStatusSchema,
 } from '@hw/contracts';
 import { apiFetch } from '../../shared/api/client.js';
@@ -103,4 +106,38 @@ export async function uploadStoreLogo(file) {
 /** Número de WhatsApp de soporte de la plataforma (GET /support); `null` si no está configurado. */
 export async function getSupportNumber({ signal } = {}) {
   return supportResponseSchema.parse(await apiFetch('/support', { signal })).whatsappE164;
+}
+
+/** Todo el inventario como CSV (GET /seller/offers/export.csv): texto UTF-8 con BOM, para Excel. */
+export async function exportInventoryCsv() {
+  return apiFetch('/seller/offers/export.csv', { as: 'text' });
+}
+
+/**
+ * Importa un CSV de inventario (POST /seller/offers/import). Con `dryRun` solo valida y cuenta, sin
+ * guardar. Es todo o nada: si hay filas con errores responde 422 con `details.errors`.
+ * @param {string} text contenido del archivo
+ */
+export async function importInventoryCsv(text, { dryRun = false } = {}) {
+  return importResponseSchema.parse(
+    await apiFetch('/seller/offers/import', {
+      method: 'POST',
+      query: { dryRun: dryRun ? 'true' : undefined },
+      rawBody: new Blob([text], { type: 'text/csv' }),
+    }),
+  );
+}
+
+/** Las ofertas con más clics y visitas del rango (GET /seller/analytics/top-offers). */
+export async function getTopOffers({ from, to, limit = 5, signal }) {
+  return topOffersResponseSchema.parse(
+    await apiFetch('/seller/analytics/top-offers', { query: { from, to, limit }, signal }),
+  ).items;
+}
+
+/** Visitas y clics por hora del día en el rango (GET /seller/analytics/by-hour). */
+export async function getByHour({ from, to, signal }) {
+  return byHourResponseSchema.parse(
+    await apiFetch('/seller/analytics/by-hour', { query: { from, to }, signal }),
+  ).hours;
 }

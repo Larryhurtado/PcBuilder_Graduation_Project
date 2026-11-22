@@ -4,6 +4,9 @@
 import {
   createOfferBodySchema,
   errorCodes,
+  importRowSchema,
+  inventoryCsvColumns,
+  MAX_IMPORT_ROWS,
   imageMimeTypes,
   MAX_IMAGE_BYTES,
   presignBodySchema,
@@ -34,6 +37,9 @@ function seed() {
       condition: offer.condition,
       warrantyMonths: offer.warrantyMonths,
       description: null,
+      sku: null,
+      stock: null,
+      outOfStock: false,
       publishedAt: offer.publishedAt,
       updatedAt: offer.publishedAt,
       component: {
@@ -63,7 +69,13 @@ export function countOffers(userId) {
   return {
     activeOffers: own.filter((offer) => offer.status === 'active').length,
     pausedOffers: own.filter((offer) => offer.status === 'paused').length,
+    draftOffers: own.filter((offer) => offer.status === 'draft').length,
   };
+}
+
+/** Las ofertas de un vendedor (para las métricas por producto). */
+export function ownOffers(userId) {
+  return offers.filter((offer) => offer.ownerId === userId);
 }
 
 /** Marcas con componentes en la categoría; el id es la posición alfabética (el backend usa su id). */
@@ -87,6 +99,7 @@ export function createSellerOffersHandlers(guard) {
 
   const replace = (offer, patch) => {
     const next = { ...offer, ...patch, updatedAt: new Date().toISOString() };
+    next.outOfStock = next.stock === 0;
     offers = offers.map((item) => (item === offer ? next : item));
     return next;
   };
@@ -176,11 +189,14 @@ export function createSellerOffersHandlers(guard) {
       const offer = {
         ownerId: ctx.user.id,
         offerId: crypto.randomUUID(),
-        status: 'active',
+        status: body.draft ? 'draft' : 'active',
         priceCop: body.priceCop,
         condition: body.condition,
         warrantyMonths: body.warrantyMonths,
         description: body.description,
+        sku: body.sku,
+        stock: body.stock,
+        outOfStock: body.stock === 0,
         publishedAt: now,
         updatedAt: now,
         component: {
@@ -194,6 +210,99 @@ export function createSellerOffersHandlers(guard) {
       };
       offers = [offer, ...offers];
       return HttpResponse.json({ offer: publicOffer(offer) }, { status: 201 });
+    }),
+
+    // CSV de inventario: exportar todo y volver a importarlo (todo o nada, con dryRun)
+    http.get(api('/seller/offers/export.csv'), ({ request }) => {
+      const ctx = guard(request);
+      if (ctx.response) return ctx.response;
+      const rows = offers
+        .filter((offer) => offer.ownerId === ctx.user.id)
+        .map((offer) =>
+          [
+            offer.component.id,
+            offer.component.displayName,
+            offer.component.brand,
+            offer.component.category,
+            offer.condition,
+            offer.priceCop,
+            offer.warrantyMonths,
+            offer.stock ?? '',
+            offer.sku ?? '',
+            offer.status,
+            offer.description ?? '',
+          ].map(csvCell),
+        );
+      const text = [inventoryCsvColumns, ...rows].map((row) => row.join(',')).join('\r\n');
+      return new HttpResponse(`\uFEFF${text}\r\n`, {
+        headers: { 'Content-Type': 'text/csv; charset=utf-8' },
+      });
+    }),
+
+    http.post(api('/seller/offers/import'), async ({ request }) => {
+      const ctx = guard(request);
+      if (ctx.response) return ctx.response;
+      if (!ctx.store.isVerified) return notVerified();
+      const dryRun = new URL(request.url).searchParams.get('dryRun') === 'true';
+      const parsed = parseImport(await request.text());
+      if (parsed.errors.length > 0) {
+        return HttpResponse.json(
+          {
+            code: 'VALIDATION_ERROR',
+            message: 'Hay datos que no son válidos.',
+            details: { errors: parsed.errors.slice(0, 50) },
+            requestId: 'mock-request',
+          },
+          { status: 422 },
+        );
+      }
+      let created = 0;
+      let updated = 0;
+      const now = new Date().toISOString();
+      for (const row of parsed.rows) {
+        const existing = offers.find(
+          (offer) =>
+            offer.ownerId === ctx.user.id &&
+            offer.component.id === row.componentId &&
+            offer.condition === row.condition,
+        );
+        if (existing) updated += 1;
+        else created += 1;
+        if (dryRun) continue;
+        const fields = {
+          priceCop: row.priceCop,
+          warrantyMonths: row.warrantyMonths,
+          stock: row.stock,
+          sku: row.sku,
+          status: row.status,
+          description: row.description,
+        };
+        if (existing) replace(existing, fields);
+        else {
+          const component = components.find((item) => item.id === row.componentId);
+          offers = [
+            {
+              ownerId: ctx.user.id,
+              offerId: crypto.randomUUID(),
+              condition: row.condition,
+              publishedAt: now,
+              updatedAt: now,
+              outOfStock: row.stock === 0,
+              component: {
+                id: component.id,
+                category: component.category,
+                brand: component.brand,
+                model: component.model,
+                displayName: component.displayName,
+              },
+              images: [],
+              ...fields,
+            },
+            ...offers,
+          ];
+        }
+      }
+      return HttpResponse.json({ dryRun, total: parsed.rows.length, created, updated });
     }),
 
     http.get(api('/seller/offers'), ({ request }) => {
@@ -255,4 +364,84 @@ export function createSellerOffersHandlers(guard) {
       return new HttpResponse(null, { status: 204 });
     }),
   ];
+}
+
+/** Una celda del CSV: entre comillas si lleva coma, comillas o saltos de línea. */
+const csvCell = (value) => {
+  const text = String(value ?? '');
+  return /[",;\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+};
+
+/** Divide un CSV en filas de celdas (comillas; coma o punto y coma como separador). */
+function splitCsv(text) {
+  const clean = text.replace(/^\uFEFF/, '');
+  const first = clean.split(/\r?\n/)[0];
+  const delimiter = (first.match(/;/g) ?? []).length > (first.match(/,/g) ?? []).length ? ';' : ',';
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < clean.length; i += 1) {
+    const char = clean[i];
+    if (quoted) {
+      if (char === '"' && clean[i + 1] === '"') {
+        cell += '"';
+        i += 1;
+      } else if (char === '"') quoted = false;
+      else cell += char;
+    } else if (char === '"') quoted = true;
+    else if (char === delimiter) {
+      row.push(cell);
+      cell = '';
+    } else if (char === '\n' || char === '\r') {
+      if (char === '\r' && clean[i + 1] === '\n') i += 1;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else cell += char;
+  }
+  if (cell !== '' || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows.filter((cells) => cells.some((value) => value.trim() !== ''));
+}
+
+/** Lee y valida el CSV; los errores llevan la línea del archivo, la columna y el motivo. */
+function parseImport(text) {
+  const [header, ...body] = splitCsv(text);
+  const errors = [];
+  if (!header) {
+    return { rows: [], errors: [{ line: 1, column: '', message: 'El archivo está vacío.' }] };
+  }
+  const names = header.map((name) => name.trim());
+  for (const required of ['componentId', 'condition', 'priceCop']) {
+    if (!names.includes(required)) {
+      errors.push({ line: 1, column: required, message: `Falta la columna ${required}.` });
+    }
+  }
+  if (body.length > MAX_IMPORT_ROWS) {
+    errors.push({ line: 1, column: '', message: `Máximo ${MAX_IMPORT_ROWS} filas.` });
+  }
+  if (errors.length > 0) return { rows: [], errors };
+  const rows = [];
+  body.forEach((cells, index) => {
+    const line = index + 2;
+    const raw = {};
+    names.forEach((name, position) => {
+      if (['product', 'brand', 'category', ''].includes(name)) return;
+      const value = (cells[position] ?? '').trim();
+      if (value === '') return;
+      raw[name] = ['priceCop', 'warrantyMonths', 'stock'].includes(name) ? Number(value) : value;
+    });
+    const result = importRowSchema.safeParse(raw);
+    if (result.success) rows.push(result.data);
+    else {
+      for (const issue of result.error.issues) {
+        errors.push({ line, column: String(issue.path[0] ?? ''), message: issue.message });
+      }
+    }
+  });
+  return { rows, errors };
 }
