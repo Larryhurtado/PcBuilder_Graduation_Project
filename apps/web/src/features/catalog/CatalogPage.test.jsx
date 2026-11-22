@@ -73,6 +73,17 @@ describe('Catálogo: resultados', () => {
     expect(hearts[0]).toHaveAttribute('href', '/ingresar?next=%2Fcatalogo');
   });
 
+  it('las tarjetas van en 2 columnas, con la foto arriba y grande', async () => {
+    renderApp('/catalogo');
+    await loaded();
+    const list = results().getAllByRole('article')[0].closest('ul');
+    expect(list.className).toContain('sm:grid-cols-2');
+    expect(list.className).not.toContain('grid-cols-3');
+    const card = results().getAllByRole('article')[0];
+    expect(card.className).toContain('flex-col');
+    expect(card.firstElementChild.className).toContain('aspect-4/3');
+  });
+
   it('la vista compacta muestra las mismas ofertas en filas', async () => {
     const user = userEvent.setup();
     renderApp('/catalogo');

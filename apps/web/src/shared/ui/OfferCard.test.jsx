@@ -1,9 +1,9 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findOffer } from '../../mocks/data.js';
 import { renderWithProviders } from '../../test/utils.jsx';
-import OfferCard from './OfferCard.jsx';
+import OfferCard, { OfferCardSkeleton } from './OfferCard.jsx';
 
 const ryzen = findOffer('AMD Ryzen 5 7600', 'TecnoPasarela Cali');
 const usedRam = findOffer('Kingston HyperX');
@@ -18,7 +18,8 @@ describe('OfferCard', () => {
     renderWithProviders(<OfferCard offer={ryzen} />);
     expect(screen.getByRole('heading', { name: 'AMD Ryzen 5 7600' })).toBeInTheDocument();
     expect(screen.getByText('AM5 • 3.8/5.1 GHz • 6 núcleos')).toBeInTheDocument();
-    expect(screen.getByText('TecnoPasarela Cali • Cali (C.C. Pasarela)')).toBeInTheDocument();
+    expect(screen.getByText('TecnoPasarela Cali')).toBeInTheDocument();
+    expect(screen.getByText('Cali • C.C. Pasarela')).toBeInTheDocument();
     expect(screen.getByText('$ 849.000 COP')).toBeInTheDocument();
     expect(screen.getByText('Nuevo')).toBeInTheDocument();
   });
@@ -97,5 +98,96 @@ describe('OfferCard', () => {
     };
     renderWithProviders(<OfferCard offer={unknown} />);
     expect(screen.getByText('AM5')).toBeInTheDocument();
+  });
+});
+
+describe('OfferCard: estructura y diseño', () => {
+  const longName = {
+    ...ryzen,
+    component: {
+      ...ryzen.component,
+      displayName:
+        'NZXT H510 Elite ATX Mid Tower Black with Tempered Glass Side Panel and Front I/O: USB 3.2 Gen 2 Type-C, USB 3.2 Gen 1 Type-A',
+    },
+  };
+
+  it('el título largo se corta en 2 líneas y el nombre completo queda en el enlace', () => {
+    renderWithProviders(<OfferCard offer={longName} />);
+    const heading = screen.getByRole('heading', { level: 3 });
+    expect(heading.className).toContain('line-clamp-2');
+    expect(within(heading).getByRole('link')).toHaveAttribute(
+      'title',
+      longName.component.displayName,
+    );
+  });
+
+  it('la foto va arriba, grande (4:3), y los datos debajo, en cualquier ancho', () => {
+    const { container } = renderWithProviders(<OfferCard offer={ryzen} />);
+    const article = screen.getByRole('article');
+    expect(article.className).toContain('flex-col');
+    expect(article.className).not.toContain('flex-row');
+    const photo = container.querySelector('article > div');
+    expect(photo.className).toContain('aspect-4/3');
+    expect(photo.className).toContain('w-full');
+    // el título va después de la foto
+    expect(photo.compareDocumentPosition(screen.getByRole('heading', { level: 3 }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('el precio y los botones van abajo y la garantía debajo del precio', () => {
+    renderWithProviders(<OfferCard offer={ryzen} />);
+    const price = screen.getByText('$ 849.000 COP');
+    expect(price.textContent).toBe('Precio $ 849.000 COP');
+    expect(screen.getByText('Garantía 12 meses')).toBeInTheDocument();
+    const column = price.closest('div[class*="mt-auto"]');
+    expect(column).not.toBeNull();
+    expect(
+      within(column).getByRole('link', { name: 'Contactar por WhatsApp' }),
+    ).toBeInTheDocument();
+  });
+
+  it('sin acciones ofrece solo "Contactar por WhatsApp"', () => {
+    renderWithProviders(<OfferCard offer={ryzen} />);
+    expect(screen.getByRole('link', { name: 'Contactar por WhatsApp' })).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('con acciones y favorito los muestra, y WhatsApp pasa a su versión compacta', () => {
+    renderWithProviders(
+      <OfferCard
+        offer={ryzen}
+        favorite={<button type="button">Corazón</button>}
+        actions={<button type="button">Al ensamble</button>}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Corazón' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Al ensamble' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'WhatsApp' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Contactar por WhatsApp' })).not.toBeInTheDocument();
+  });
+
+  it('las etiquetas técnicas van en una lista', () => {
+    renderWithProviders(<OfferCard offer={ryzen} />);
+    const list = screen.getByRole('list', { name: 'Datos técnicos' });
+    expect(within(list).getByText('TDP 65 W')).toBeInTheDocument();
+  });
+
+  it('con foto, el marco es blanco; sin foto, el recuadro oscuro con el icono', () => {
+    const { container, unmount } = renderWithProviders(<OfferCard offer={ryzen} />);
+    const frame = () => container.querySelector('article > div');
+    expect(frame()).not.toHaveClass('bg-white');
+    expect(frame().className).toContain('bg-surface-container-low');
+    unmount();
+
+    const withPhoto = { ...ryzen, coverImageUrl: 'https://example.test/cpu.png' };
+    const view = renderWithProviders(<OfferCard offer={withPhoto} />);
+    expect(view.container.querySelector('article > div')).toHaveClass('bg-white');
+  });
+
+  it('el marcador de carga reserva la foto 4:3 y no se anuncia', () => {
+    const { container } = renderWithProviders(<OfferCardSkeleton />);
+    expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+    expect(container.firstElementChild.firstElementChild.className).toContain('aspect-4/3');
   });
 });

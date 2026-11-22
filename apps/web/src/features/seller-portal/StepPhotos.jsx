@@ -82,6 +82,10 @@ export default function StepPhotos({ photos, onChange, onNext, onBack }) {
         <p className="text-body-sm text-on-surface-variant">
           Archivos JPG o PNG de hasta 5 MB cada uno.
         </p>
+        <p className="text-body-sm text-outline">
+          Se ven mejor las fotos cuadradas, con fondo blanco y de al menos 800 × 800 px. La primera
+          es la portada.
+        </p>
         <input
           ref={input}
           type="file"

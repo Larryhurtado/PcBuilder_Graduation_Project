@@ -54,6 +54,15 @@ describe('Inicio', () => {
     expect(within(section).queryByText('Periféricos')).not.toBeInTheDocument();
   });
 
+  it('las ofertas destacadas van en 3 columnas y son 6', async () => {
+    renderApp('/');
+    const section = screen.getByRole('region', { name: 'Ofertas Destacadas en Colombia' });
+    await within(section).findAllByRole('article');
+    const list = within(section).getAllByRole('article')[0].closest('ul');
+    expect(list.className).toContain('lg:grid-cols-3');
+    expect(within(section).getAllByRole('article')).toHaveLength(6);
+  });
+
   it('HU-02: carga las ofertas con foto, modelo, precio en COP y tienda', async () => {
     renderApp('/');
     const section = screen.getByRole('region', { name: 'Ofertas Destacadas en Colombia' });
@@ -64,8 +73,9 @@ describe('Inicio', () => {
     ).toBeInTheDocument();
     expect(within(section).getByText('$ 849.000 COP')).toBeInTheDocument();
     expect(within(section).getByText('$ 3.050.000 COP')).toBeInTheDocument();
+    // 3 columnas × 2 filas
     expect(within(section).getAllByRole('link', { name: 'Contactar por WhatsApp' })).toHaveLength(
-      4,
+      6,
     );
     expect(
       within(section).getAllByText(/TecnoPasarela Cali|Unilago Gaming/).length,
