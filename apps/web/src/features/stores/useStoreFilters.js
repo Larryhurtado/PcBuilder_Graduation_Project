@@ -9,7 +9,7 @@ export const STORE_SORTS = [
 /** La API pide al menos 2 caracteres para buscar por texto. */
 export const MIN_SEARCH_LENGTH = 2;
 
-/** Filtros del directorio, guardados en la URL (`?q=`, `?city=`, `?sort=`) para poder compartirlos. */
+/** Filtros del directorio, guardados en la URL (`?q=`, `?city=`, `?centro=`, `?sort=`) para poder compartirlos. */
 export function useStoreFilters() {
   const [params, setParams] = useSearchParams();
 
@@ -18,6 +18,7 @@ export function useStoreFilters() {
     return {
       q: params.get('q')?.trim() || undefined,
       city: params.get('city')?.trim() || undefined,
+      center: params.get('centro')?.trim() || undefined,
       sort: STORE_SORTS.some(([value]) => value === sort) ? sort : 'offers',
     };
   }, [params]);

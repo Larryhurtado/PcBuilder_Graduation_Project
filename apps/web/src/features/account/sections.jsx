@@ -179,6 +179,25 @@ export function ProfileSection({ user }) {
   );
 }
 
+/** Campo de contraseña con un ojo para ver lo que se escribe. */
+function PasswordInput({ toggleName, className = '', ...props }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="relative">
+      <input {...props} type={visible ? 'text' : 'password'} className={`${className} pr-12`} />
+      <button
+        type="button"
+        onClick={() => setVisible((value) => !value)}
+        aria-label={`${visible ? 'Ocultar' : 'Mostrar'} ${toggleName}`}
+        aria-pressed={visible}
+        className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-outline transition-colors hover:text-on-surface"
+      >
+        <Icon name={visible ? 'visibility_off' : 'visibility'} className="text-[20px]" />
+      </button>
+    </div>
+  );
+}
+
 const emptyPasswords = { current: '', next: '', confirm: '' };
 
 /** Cambio de contraseña (POST /me/password). Las demás sesiones se cierran en el servidor. */
@@ -238,23 +257,23 @@ export function SecuritySection() {
     >
       <form onSubmit={submit} noValidate className="space-y-space-md">
         <Field id="seguridad-actual" label="Contraseña actual" error={errors.current}>
-          <input
-            type="password"
+          <PasswordInput
+            toggleName="contraseña actual"
             autoComplete="current-password"
             {...field('current', 'seguridad-actual')}
           />
         </Field>
         <div className="grid gap-space-md md:grid-cols-2">
           <Field id="seguridad-nueva" label="Nueva contraseña" error={errors.next}>
-            <input
-              type="password"
+            <PasswordInput
+              toggleName="contraseña nueva"
               autoComplete="new-password"
               {...field('next', 'seguridad-nueva')}
             />
           </Field>
           <Field id="seguridad-confirmar" label="Confirmar nueva contraseña" error={errors.confirm}>
-            <input
-              type="password"
+            <PasswordInput
+              toggleName="confirmación de la contraseña nueva"
               autoComplete="new-password"
               {...field('confirm', 'seguridad-confirmar')}
             />

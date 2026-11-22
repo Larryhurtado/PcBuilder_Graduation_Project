@@ -101,7 +101,7 @@ describe('Ingresar: resultado', () => {
     await fill(user, buyer.email, buyer.password);
     await submit(user);
     await waitFor(() => expect(location(router)).toBe('/'));
-    expect(await screen.findByRole('link', { name: 'Mi cuenta' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Mi cuenta' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Ingresar' })).not.toBeInTheDocument();
   });
 
@@ -240,9 +240,10 @@ describe('Guardas de ruta y cierre de sesión', () => {
     const user = userEvent.setup();
     signInMock(buyer);
     renderApp('/tiendas');
-    await user.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+    await user.click(await screen.findByRole('button', { name: 'Mi cuenta' }));
+    await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
     const header = within(screen.getByRole('banner'));
     expect(await header.findByRole('link', { name: 'Ingresar' })).toBeInTheDocument();
-    expect(header.queryByRole('link', { name: 'Mi cuenta' })).not.toBeInTheDocument();
+    expect(header.queryByRole('button', { name: 'Mi cuenta' })).not.toBeInTheDocument();
   });
 });

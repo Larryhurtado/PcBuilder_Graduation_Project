@@ -121,14 +121,77 @@ describe('Directorio de tiendas', () => {
     await waitFor(() => expect(names()).toEqual(['Unilago Gaming']));
   });
 
-  it('el filtro por centro comercial está deshabilitado como "Próximamente"', async () => {
+  it('el filtro por centro comercial lista los centros de las tiendas y filtra', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp('/tiendas');
+    await loaded();
+    const select = screen.getByRole('combobox', { name: 'Centro comercial' });
+    expect(select).toBeEnabled();
+    const options = within(select)
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(options).toEqual([
+      'Todos los centros comerciales',
+      ...publicStores
+        .map((store) => store.commercialCenter)
+        .sort((a, b) => a.localeCompare(b, 'es'))
+        .map((name) => `${name} (1)`),
+    ]);
+    await user.selectOptions(select, 'C.C. Unilago');
+    await waitFor(() => expect(names()).toEqual(['Unilago Gaming']));
+    expect(search(router).get('centro')).toBe('C.C. Unilago');
+    await user.selectOptions(select, '');
+    await waitFor(() => expect(names()).toHaveLength(2));
+    expect(search(router).has('centro')).toBe(false);
+  });
+
+  it('abre ya filtrado desde un enlace con ?centro=', async () => {
+    renderApp('/tiendas?centro=C.C.%20Pasarela');
+    await waitFor(() => expect(names()).toEqual(['TecnoPasarela Cali']));
+    expect(screen.getByRole('combobox', { name: 'Centro comercial' })).toHaveValue('C.C. Pasarela');
+  });
+
+  it('un centro sin tiendas ofrece quitar los filtros', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp('/tiendas?city=Cali&centro=C.C.%20Unilago');
+    expect(await screen.findByRole('button', { name: /Quitar los filtros/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Quitar los filtros/ }));
+    await waitFor(() => expect(names()).toHaveLength(2));
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('"Criterios de verificación" lleva a la página de Ser vendedor', async () => {
     renderApp('/tiendas');
     await loaded();
-    expect(
-      screen.getByRole('combobox', { name: /Centro comercial \(próximamente\)/ }),
-    ).toBeDisabled();
-    expect(screen.getByText('Criterios de verificación')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Criterios de verificación/ })).toBeDisabled();
+    expect(screen.getByRole('link', { name: /Criterios de verificación/ })).toHaveAttribute(
+      'href',
+      '/vender',
+    );
+  });
+
+  it('seguir escribiendo después de una pausa no pierde letras ni el foco', async () => {
+    const user = userEvent.setup();
+    renderApp('/tiendas');
+    await loaded();
+    const box = screen.getByRole('searchbox', { name: 'Buscar tienda' });
+    await user.type(box, 'uni');
+    // la búsqueda se dispara y la URL cambia mientras se sigue escribiendo
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await waitFor(() => expect(names()).toEqual(['Unilago Gaming']));
+    await user.type(box, 'lago');
+    expect(box).toHaveValue('unilago');
+    expect(box).toHaveFocus();
+  });
+
+  it('limpiar los filtros también vacía el campo de búsqueda', async () => {
+    const user = userEvent.setup();
+    renderApp('/tiendas?q=zzzz');
+    await screen.findByRole('button', { name: /Quitar los filtros/ });
+    expect(screen.getByRole('searchbox', { name: 'Buscar tienda' })).toHaveValue('zzzz');
+    await user.click(screen.getByRole('button', { name: /Quitar los filtros/ }));
+    await waitFor(() =>
+      expect(screen.getByRole('searchbox', { name: 'Buscar tienda' })).toHaveValue(''),
+    );
   });
 
   it('una tienda sin WhatsApp muestra el botón deshabilitado', async () => {
