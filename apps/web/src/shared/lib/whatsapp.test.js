@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildStoreWhatsAppUrl, buildWhatsAppMessage, buildWhatsAppUrl } from './whatsapp.js';
+import {
+  buildStoreWhatsAppUrl,
+  buildSupportWhatsAppUrl,
+  buildWhatsAppMessage,
+  buildWhatsAppUrl,
+} from './whatsapp.js';
 
 describe('buildStoreWhatsAppUrl', () => {
   it('arma un enlace de consulta general a la tienda', () => {
@@ -62,4 +67,54 @@ describe('buildWhatsAppUrl', () => {
       expect(buildWhatsAppUrl({ phoneE164, ...offer })).toBeNull();
     },
   );
+});
+
+describe('plantilla de la tienda', () => {
+  it('reemplaza {producto}, {precio} (con COP) y {plataforma}', () => {
+    expect(
+      buildWhatsAppMessage({
+        ...offer,
+        template: 'Quiero {producto} a {precio} ({plataforma}). Hola {producto}',
+      }),
+    ).toBe('Quiero AMD Ryzen 5 7600 a 849.000 COP (PcBuilder). Hola AMD Ryzen 5 7600');
+  });
+
+  it('una plantilla vacía o en blanco usa el mensaje estándar', () => {
+    const standard = buildWhatsAppMessage(offer);
+    expect(buildWhatsAppMessage({ ...offer, template: '' })).toBe(standard);
+    expect(buildWhatsAppMessage({ ...offer, template: '   ' })).toBe(standard);
+    expect(buildWhatsAppMessage({ ...offer, template: null })).toBe(standard);
+  });
+
+  it('no toca otros textos entre llaves ni rompe con el precio desconocido', () => {
+    expect(buildWhatsAppMessage({ ...offer, template: 'Hola {otro} {producto}' })).toBe(
+      'Hola {otro} AMD Ryzen 5 7600',
+    );
+    expect(
+      buildWhatsAppMessage({ productName: 'X', priceCop: Number.NaN, template: 'a {precio}b' }),
+    ).toBe('a b');
+  });
+
+  it('el enlace usa la plantilla de la tienda', () => {
+    const url = buildWhatsAppUrl({
+      phoneE164: '+573000000001',
+      ...offer,
+      template: 'Hola {producto}',
+    });
+    expect(decodeURIComponent(url.split('text=')[1])).toBe('Hola AMD Ryzen 5 7600');
+  });
+});
+
+describe('buildSupportWhatsAppUrl', () => {
+  it('arma el enlace de ayuda con el nombre de la tienda', () => {
+    const url = buildSupportWhatsAppUrl({ phoneE164: '+573001234567', storeName: 'Tecno' });
+    expect(url).toMatch(/^https:\/\/wa\.me\/573001234567\?text=/);
+    expect(decodeURIComponent(url.split('text=')[1])).toBe(
+      'Hola, soy de Tecno en PcBuilder y necesito ayuda.',
+    );
+  });
+
+  it('devuelve null sin número válido', () => {
+    expect(buildSupportWhatsAppUrl({ phoneE164: null, storeName: 'X' })).toBeNull();
+  });
 });

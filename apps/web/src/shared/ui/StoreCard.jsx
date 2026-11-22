@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
-import { formatLocation, initials } from '../lib/format.js';
+import { formatLocation } from '../lib/format.js';
 import Icon from './Icon.jsx';
+import StoreAvatar from './StoreAvatar.jsx';
 import StoreWhatsAppLink from './StoreWhatsAppLink.jsx';
 
 /** Versión del directorio: iniciales, ubicación completa, ofertas activas, catálogo y WhatsApp. */
@@ -10,12 +11,7 @@ function DetailedStoreCard({ store }) {
     <article className="flex h-full flex-col justify-between gap-space-md rounded-2xl bg-surface-container p-space-md">
       <div className="space-y-space-md">
         <div className="flex items-start gap-space-sm">
-          <span
-            aria-hidden="true"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface text-label-md text-primary"
-          >
-            {initials(store.name)}
-          </span>
+          <StoreAvatar name={store.name} logoUrl={store.logoUrl} className="h-12 w-12 rounded-xl" />
           <div className="min-w-0 space-y-1">
             <h3 className="text-headline-sm leading-snug text-on-surface">{store.name}</h3>
             <span className="inline-flex items-center gap-1 rounded bg-compatible/12 px-2 py-0.5 text-[11px] font-medium text-compatible">

@@ -14,13 +14,14 @@ const inlineStyle =
  * mensaje prellenado (RNF-USA-02). Registra el clic con sendBeacon antes de abrir WhatsApp.
  * Sin un número válido el botón se muestra deshabilitado. `variant="icon"` es la versión compacta
  * para listas (el nombre accesible incluye el producto).
- * @param {{ offer: { offerId: string, priceCop: number, component: { displayName: string }, store: { whatsappE164: string | null } }, variant?: 'button' | 'icon', className?: string }} props
+ * @param {{ offer: { offerId: string, priceCop: number, component: { displayName: string }, store: { whatsappE164: string | null, whatsappTemplate?: string | null } }, variant?: 'button' | 'icon', className?: string }} props
  */
 export default function WhatsAppLink({ offer, variant = 'button', className = '' }) {
   const href = buildWhatsAppUrl({
     phoneE164: offer.store.whatsappE164,
     productName: offer.component.displayName,
     priceCop: offer.priceCop,
+    template: offer.store.whatsappTemplate,
   });
   const compact = variant === 'icon';
   const inline = variant === 'inline';

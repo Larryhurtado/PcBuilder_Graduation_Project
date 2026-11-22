@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { whatsappTemplatePlaceholders } from '@hw/contracts';
 import { Link } from 'react-router';
 import { ApiError, getErrorMessage } from '../../shared/api/client.js';
 import { PLATFORM_NAME } from '../../shared/config.js';
-import { initials } from '../../shared/lib/format.js';
+import { buildWhatsAppMessage, buildSupportWhatsAppUrl } from '../../shared/lib/whatsapp.js';
 import { notify } from '../../shared/notices.js';
 import { useSession } from '../../shared/session/useSession.js';
 import ErrorNotice from '../../shared/ui/ErrorNotice.jsx';
@@ -10,8 +11,11 @@ import Icon from '../../shared/ui/Icon.jsx';
 import { SecuritySection } from '../account/sections.jsx';
 import { LOCATIONS, OTHER_LOCATION, OTHER_LOCATION_LABEL } from '../seller/locations.js';
 import { badBorder, Field, inputClass, invalid, okBorder } from './PublishFields.jsx';
-import { useMyStore, useUpdateStore, useVerificationStatus } from './queries.js';
+import HoursEditor from './HoursEditor.jsx';
+import LogoPicker from './LogoPicker.jsx';
+import { useMyStore, useSupportNumber, useUpdateStore, useVerificationStatus } from './queries.js';
 import {
+  TEMPLATE_MAX,
   draftFromStore,
   identityLocked,
   missingForVerification,
@@ -82,6 +86,11 @@ function SoonSwitch({ label, text }) {
 function SettingsForm({ store, verification }) {
   const { user } = useSession();
   const update = useUpdateStore(user?.id);
+  const support = useSupportNumber();
+  const supportUrl = buildSupportWhatsAppUrl({
+    phoneE164: support.data,
+    storeName: store.tradeName,
+  });
   const status = verification?.status;
   const lockedIdentity = identityLocked(status);
   const [draft, setDraft] = useState(() => draftFromStore(store));
@@ -211,26 +220,7 @@ function SettingsForm({ store, verification }) {
               text="Cómo te ven los compradores en el catálogo y en las cotizaciones."
             />
 
-            <div className="flex flex-wrap items-center gap-space-md rounded-2xl bg-surface p-space-md">
-              <span
-                aria-hidden="true"
-                className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-surface-container text-headline-sm text-primary"
-              >
-                {initials(store.tradeName)}
-              </span>
-              <div className="space-y-1">
-                <p className="text-label-md text-on-surface">Logotipo</p>
-                <button
-                  type="button"
-                  disabled
-                  title="Próximamente"
-                  className="flex min-h-11 cursor-not-allowed items-center gap-2 rounded-xl border border-outline-variant px-4 text-label-md text-on-surface-variant opacity-70"
-                >
-                  <Icon name="upload" className="text-[18px]" />
-                  Cambiar logo · Próximamente
-                </button>
-              </div>
-            </div>
+            <LogoPicker store={store} userId={user?.id} />
 
             <Field id="aj-nombre" label="Nombre comercial" error={errors.tradeName}>
               <input
@@ -289,6 +279,45 @@ function SettingsForm({ store, verification }) {
                 {...invalid('aj-descripcion', errors.description)}
               />
             </Field>
+
+            <div className="grid gap-space-md sm:grid-cols-2">
+              <Field
+                id="aj-correo"
+                label="Correo de contacto"
+                error={errors.contactEmail}
+                hint="Opcional. Se ve en el perfil de tu tienda."
+              >
+                <input
+                  id="aj-correo"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  value={draft.contactEmail}
+                  onChange={(event) => change({ contactEmail: event.target.value })}
+                  placeholder="ventas@tutienda.com"
+                  className={style(errors.contactEmail)}
+                  {...invalid('aj-correo', errors.contactEmail)}
+                />
+              </Field>
+              <Field
+                id="aj-web"
+                label="Sitio web"
+                error={errors.website}
+                hint="Opcional. Empieza por https://"
+              >
+                <input
+                  id="aj-web"
+                  type="url"
+                  inputMode="url"
+                  autoComplete="url"
+                  value={draft.website}
+                  onChange={(event) => change({ website: event.target.value })}
+                  placeholder="https://tutienda.com"
+                  className={style(errors.website)}
+                  {...invalid('aj-web', errors.website)}
+                />
+              </Field>
+            </div>
           </section>
 
           <section aria-labelledby="whatsapp" className={card}>
@@ -322,36 +351,51 @@ function SettingsForm({ store, verification }) {
             <Field
               id="aj-plantilla"
               label="Plantilla del mensaje de WhatsApp"
-              badge="Próximamente"
-              hint="Por ahora el mensaje lo arma la plataforma con el componente y el precio."
+              error={errors.whatsappTemplate}
+              hint={`Opcional. Si la dejas vacía se usa el mensaje estándar. ${draft.whatsappTemplate.length} de ${TEMPLATE_MAX} caracteres.`}
             >
               <textarea
                 id="aj-plantilla"
                 rows={3}
-                disabled
-                placeholder="Hola, armé mi cotización en la plataforma con {componente} ({precio})…"
-                className="w-full rounded-xl border border-outline-variant bg-surface p-3 text-body-md text-on-surface opacity-60"
+                value={draft.whatsappTemplate}
+                onChange={(event) => change({ whatsappTemplate: event.target.value })}
+                placeholder="Hola, me interesa {producto} a {precio} que vi en {plataforma}."
+                className={`w-full rounded-xl border bg-surface p-3 text-body-md text-on-surface focus:outline-none focus:ring-3 ${errors.whatsappTemplate ? badBorder : okBorder}`}
+                {...invalid('aj-plantilla', errors.whatsappTemplate)}
               />
             </Field>
-            <div className="flex items-center justify-between gap-space-sm rounded-2xl bg-surface p-space-md">
-              <div className="space-y-0.5">
-                <p className="flex flex-wrap items-center gap-2 text-label-md text-on-surface">
-                  Horario de atención
-                  <SoonTag />
-                </p>
-                <p className="text-body-sm text-on-surface-variant">
-                  Podrás indicar los días y las horas en que respondes.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled
-                title="Próximamente"
-                className="min-h-11 shrink-0 cursor-not-allowed rounded-xl border border-outline-variant px-4 text-label-md text-on-surface-variant opacity-70"
-              >
-                Editar horario
-              </button>
+            <div className="flex flex-wrap items-center gap-space-xs">
+              <span className="text-body-sm text-outline">Insertar:</span>
+              {whatsappTemplatePlaceholders.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => change({ whatsappTemplate: `${draft.whatsappTemplate}{${name}}` })}
+                  className="min-h-11 rounded-lg bg-surface px-3 text-label-md text-primary transition-colors hover:bg-surface-variant"
+                >
+                  {`{${name}}`}
+                </button>
+              ))}
             </div>
+            <p
+              aria-label="Así se verá el mensaje"
+              className="rounded-xl bg-surface p-space-sm text-body-sm text-on-surface-variant"
+            >
+              <span className="block text-label-sm uppercase tracking-wider text-outline">
+                Así se verá
+              </span>
+              {buildWhatsAppMessage({
+                productName: 'AMD Ryzen 5 7600',
+                priceCop: 849000,
+                template: draft.whatsappTemplate,
+              })}
+            </p>
+
+            <HoursEditor
+              hours={draft.hours}
+              errors={errors}
+              onChange={(hours) => change({ hours })}
+            />
           </section>
         </div>
 
@@ -440,12 +484,42 @@ function SettingsForm({ store, verification }) {
               label="Alertas de bajo stock por WhatsApp"
               text="Te avisaremos cuando queden pocas unidades de un componente."
             />
-            <SoonSwitch
-              label="Pausar catálogo temporalmente"
-              text="Oculta tus productos del catálogo sin borrar precios ni configuraciones."
-            />
+            <div className="flex items-start justify-between gap-space-sm rounded-2xl bg-surface p-space-md">
+              <div className="space-y-1">
+                <p id="aj-pausa" className="text-label-md text-on-surface">
+                  Pausar catálogo temporalmente
+                </p>
+                <p className="text-body-sm text-on-surface-variant">
+                  Oculta todos tus productos del catálogo sin borrar precios ni configuraciones. Al
+                  reanudarlo, cada oferta queda como estaba.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={draft.catalogPaused}
+                aria-labelledby="aj-pausa"
+                onClick={() => change({ catalogPaused: !draft.catalogPaused })}
+                className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors motion-reduce:transition-none ${
+                  draft.catalogPaused ? 'bg-primary-container' : 'bg-surface-variant'
+                }`}
+              >
+                <span
+                  className={`h-5 w-5 rounded-full bg-on-surface transition-transform motion-reduce:transition-none ${
+                    draft.catalogPaused ? 'translate-x-5' : ''
+                  }`}
+                />
+              </button>
+            </div>
+            {draft.catalogPaused && (
+              <p role="note" className="flex items-start gap-1 text-body-sm text-unverifiable">
+                <Icon name="pause_circle" className="mt-0.5 text-[16px]" />
+                Con el catálogo pausado, los compradores no ven ninguna de tus ofertas. Guarda los
+                cambios para aplicarlo.
+              </p>
+            )}
             <p className="text-body-sm text-outline">
-              Mientras tanto, puedes pausar ofertas una por una desde{' '}
+              También puedes pausar ofertas una por una desde{' '}
               <Link to="/vendedor/inventario" className="text-primary underline">
                 tu inventario
               </Link>
@@ -460,23 +534,31 @@ function SettingsForm({ store, verification }) {
             <div className="flex items-center gap-space-sm">
               <Icon name="support_agent" className="text-[24px] text-primary" />
               <div className="space-y-0.5">
-                <p className="flex flex-wrap items-center gap-2 text-label-md text-on-surface">
-                  Mesa de ayuda para comerciantes
-                  <SoonTag />
-                </p>
+                <p className="text-label-md text-on-surface">Mesa de ayuda para comerciantes</p>
                 <p className="text-body-sm text-on-surface-variant">
                   Contacto directo con el equipo de {PLATFORM_NAME}.
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              disabled
-              title="Próximamente"
-              className="min-h-11 shrink-0 cursor-not-allowed rounded-xl border border-outline-variant px-4 text-label-md text-on-surface-variant opacity-70"
-            >
-              Contactar
-            </button>
+            {supportUrl ? (
+              <a
+                href={supportUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-11 shrink-0 items-center rounded-xl border border-outline-variant px-4 text-label-md text-on-surface transition-colors hover:bg-surface-variant"
+              >
+                Contactar por WhatsApp
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled
+                title="El número de soporte aún no está configurado"
+                className="min-h-11 shrink-0 cursor-not-allowed rounded-xl border border-outline-variant px-4 text-label-md text-on-surface-variant opacity-70"
+              >
+                Contactar
+              </button>
+            )}
           </section>
         </div>
       </div>

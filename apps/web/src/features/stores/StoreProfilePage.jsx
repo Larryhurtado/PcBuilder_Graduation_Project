@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router';
 import { ApiError, getErrorMessage } from '../../shared/api/client.js';
 import { PLATFORM_NAME } from '../../shared/config.js';
 import { copyText } from '../../shared/lib/clipboard.js';
-import { formatLocation, formatPhone, initials } from '../../shared/lib/format.js';
+import { formatLocation, formatPhone } from '../../shared/lib/format.js';
 import { categoryLabels } from '../../shared/lib/specs.js';
 import ButtonLink from '../../shared/ui/ButtonLink.jsx';
 import CategoryIcon from '../../shared/ui/CategoryIcon.jsx';
@@ -16,6 +16,8 @@ import StoreWhatsAppLink from '../../shared/ui/StoreWhatsAppLink.jsx';
 import Toast from '../../shared/ui/Toast.jsx';
 import { useBuildStore } from '../builder/store.js';
 import CatalogCard, { CatalogCardSkeleton } from '../catalog/CatalogCard.jsx';
+import StoreAvatar from '../../shared/ui/StoreAvatar.jsx';
+import { describeHours } from '../seller-portal/settings.js';
 import { useStore, useStoreOffers } from './queries.js';
 import { OFFER_SORTS, useStoreOfferFilters } from './useStoreOfferFilters.js';
 
@@ -87,6 +89,82 @@ function InfoCard({ icon, label, title, tone = 'default', as: Tag = 'div', child
   );
 }
 
+/** Día de la semana de hoy en hora de Colombia, con la clave del contrato (`monday`…). */
+const todayKey = () =>
+  new Date()
+    .toLocaleDateString('en-US', { weekday: 'long', timeZone: 'America/Bogota' })
+    .toLowerCase();
+
+/** Tarjeta del horario de atención: lo de hoy destacado y la semana completa debajo. */
+function HoursCard({ hours }) {
+  const today = todayKey();
+  const todayRow = hours.rows.find((row) => row.key === today);
+  const title = todayRow ? (
+    todayRow.text === 'Cerrado' ? (
+      'Hoy cerrado'
+    ) : (
+      <>
+        Hoy <span className="tnum">{todayRow.text}</span>
+      </>
+    )
+  ) : (
+    'Horario de atención'
+  );
+  return (
+    <InfoCard
+      icon="schedule"
+      label="Horario de atención"
+      title={title}
+      aria-label="Horario de atención"
+    >
+      {hours.rows.length > 0 && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-space-sm gap-y-0.5">
+          {hours.rows.map((row) => (
+            <div key={row.key} className="contents">
+              <dt className={row.key === today ? 'font-semibold text-on-surface' : undefined}>
+                {row.label}
+              </dt>
+              <dd className={`tnum ${row.key === today ? 'font-semibold text-on-surface' : ''}`}>
+                {row.text}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {hours.notes && <p className="pt-space-xs">{hours.notes}</p>}
+    </InfoCard>
+  );
+}
+
+/** Tarjeta con el correo y el sitio web de la tienda, si los publicó. */
+function ContactCard({ email, website }) {
+  const host = website ? website.replace(/^https?:\/\//i, '').replace(/\/$/, '') : null;
+  return (
+    <InfoCard icon="alternate_email" label="Contacto" title={email ?? host}>
+      {email && (
+        <p>
+          <a href={`mailto:${email}`} className="text-primary hover:underline">
+            Escribir un correo
+          </a>
+        </p>
+      )}
+      {website && (
+        <p>
+          <a
+            href={website}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-primary hover:underline"
+          >
+            {email ? host : 'Visitar el sitio web'}
+            <Icon name="open_in_new" className="text-[16px]" />
+          </a>
+        </p>
+      )}
+    </InfoCard>
+  );
+}
+
 /** Enlace a un mapa con la dirección de la tienda (se abre en otra pestaña). */
 const mapUrl = (store) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
@@ -99,18 +177,18 @@ function ProfileHeader({ store, onShare }) {
   const phone = formatPhone(store.whatsappE164);
   const location = formatLocation(store);
   const hasPlace = Boolean(store.commercialCenter || store.address || location);
+  const hours = describeHours(store.openingHours);
 
   return (
     <div className="space-y-space-lg rounded-2xl bg-surface-container p-space-md lg:p-space-lg">
       <div className="flex flex-col justify-between gap-space-md lg:flex-row lg:items-start">
         <div className="space-y-space-md">
           <div className="flex items-start gap-space-md">
-            <span
-              aria-hidden="true"
-              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-surface text-headline-sm text-primary"
-            >
-              {initials(store.name)}
-            </span>
+            <StoreAvatar
+              name={store.name}
+              logoUrl={store.logoUrl}
+              className="h-16 w-16 rounded-2xl text-headline-sm"
+            />
             <div className="min-w-0 space-y-1">
               <h1 className="text-headline-lg-mobile text-on-surface md:text-headline-lg">
                 {store.name}
@@ -173,6 +251,12 @@ function ProfileHeader({ store, onShare }) {
             <p>Esta tienda aún no publicó un número de contacto.</p>
           )}
         </InfoCard>
+
+        {hours && <HoursCard hours={hours} />}
+
+        {(store.contactEmail || store.website) && (
+          <ContactCard email={store.contactEmail} website={store.website} />
+        )}
 
         <InfoCard
           as="aside"

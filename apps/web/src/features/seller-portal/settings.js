@@ -1,3 +1,4 @@
+import { weekdayKeys, whatsappTemplatePlaceholders } from '@hw/contracts';
 import { LOCATIONS, OTHER_LOCATION, resolveLocation } from '../seller/locations.js';
 
 const NIT_PATTERN = /^[0-9]{8,10}-[0-9]$/;
@@ -19,6 +20,58 @@ function locationOf(store) {
   return found ? found.id : OTHER_LOCATION;
 }
 
+export const TEMPLATE_MAX = 300;
+const DEFAULT_OPEN = '09:00';
+const DEFAULT_CLOSE = '18:00';
+
+/** Los días de la semana, en el orden y con los nombres que ve el vendedor. */
+export const WEEKDAYS = weekdayKeys.map((key, index) => ({
+  key,
+  label: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'][index],
+}));
+
+/**
+ * El horario guardado como lo edita el formulario: por día, abierto o cerrado y las horas. Un día
+ * sin información (ausente) se muestra cerrado, con las horas habituales listas por si se abre.
+ */
+export function hoursDraft(openingHours) {
+  const days = {};
+  for (const { key } of WEEKDAYS) {
+    const day = openingHours?.[key];
+    days[key] = day
+      ? { open: true, from: day.open, to: day.close }
+      : { open: false, from: DEFAULT_OPEN, to: DEFAULT_CLOSE };
+  }
+  const notes = typeof openingHours?.notes === 'string' ? openingHours.notes : '';
+  return { days, notes };
+}
+
+/** El horario del formulario como lo recibe la API: cada día { open, close } o null (cerrado). */
+export function hoursPayload(hours) {
+  const payload = {};
+  for (const { key } of WEEKDAYS) {
+    const day = hours.days[key];
+    payload[key] = day.open ? { open: day.from, close: day.to } : null;
+  }
+  const notes = hours.notes.trim();
+  if (notes) payload.notes = notes;
+  return payload;
+}
+
+/** Texto de cada día para mostrar el horario guardado, p. ej. "9:00 a. m. – 6:00 p. m." o "Cerrado". */
+export function describeHours(openingHours) {
+  if (!openingHours) return null;
+  const rows = WEEKDAYS.flatMap(({ key, label }) => {
+    const day = openingHours[key];
+    if (day === undefined) return [];
+    return [{ key, label, text: day ? `${day.open} – ${day.close}` : 'Cerrado' }];
+  });
+  const notes = typeof openingHours.notes === 'string' ? openingHours.notes.trim() : '';
+  return rows.length > 0 || notes ? { rows, notes } : null;
+}
+
+const sameHours = (a, b) => JSON.stringify(hoursPayload(a)) === JSON.stringify(hoursPayload(b));
+
 /** Borrador del formulario con lo que hoy tiene guardado la tienda. */
 export function draftFromStore(store) {
   const location = locationOf(store);
@@ -33,12 +86,33 @@ export function draftFromStore(store) {
     otherCity: location === OTHER_LOCATION ? (store.city ?? '') : '',
     otherDepartment: location === OTHER_LOCATION ? (store.department ?? '') : '',
     address: store.address ?? '',
+    whatsappTemplate: store.whatsappTemplate ?? '',
+    contactEmail: store.contactEmail ?? '',
+    website: store.website ?? '',
+    catalogPaused: store.catalogPaused === true,
+    hours: hoursDraft(store.openingHours),
   };
 }
 
 const clean = (text) => text.trim();
 const normalizeNit = (text) => text.trim().replace(/[.\s]/g, '');
 const normalizePhone = (text) => text.trim().replace(/[\s-]/g, '');
+
+/** Marcadores {entre llaves} de la plantilla que la plataforma no reconoce. */
+function unknownMarkers(text) {
+  return [...text.matchAll(/\{([^{}]*)\}/g)]
+    .map((match) => match[1])
+    .filter((name) => !whatsappTemplatePlaceholders.includes(name));
+}
+
+function isWebAddress(text) {
+  if (text.length > 300 || !/^https?:\/\//i.test(text)) return false;
+  try {
+    return Boolean(new URL(text).hostname.includes('.'));
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Errores de cada campo (objeto vacío = se puede guardar). Mismas reglas del contrato de la API.
@@ -73,6 +147,35 @@ export function validateDraft(draft, { lockedIdentity }) {
   if (address !== '' && (address.length < 3 || address.length > 200)) {
     errors.address = 'Escribe la dirección o el número de local (3 a 200 caracteres)';
   }
+
+  const template = clean(draft.whatsappTemplate);
+  if (template.length > TEMPLATE_MAX) errors.whatsappTemplate = `Máximo ${TEMPLATE_MAX} caracteres`;
+  else if (unknownMarkers(template).length > 0) {
+    errors.whatsappTemplate = `Solo puedes usar ${whatsappTemplatePlaceholders
+      .map((name) => `{${name}}`)
+      .join(', ')}. No reconozco: ${unknownMarkers(template)
+      .map((name) => `{${name}}`)
+      .join(', ')}`;
+  }
+
+  const email = clean(draft.contactEmail);
+  if (email !== '' && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    errors.contactEmail = 'Escribe un correo válido, p. ej. ventas@tutienda.com';
+  }
+
+  const website = clean(draft.website);
+  if (website !== '' && !isWebAddress(website)) {
+    errors.website = 'Debe empezar por http:// o https://, p. ej. https://tutienda.com';
+  }
+
+  for (const { key } of WEEKDAYS) {
+    const day = draft.hours.days[key];
+    if (!day.open) continue;
+    if (!day.from || !day.to) errors[`hours.${key}`] = 'Indica la hora de apertura y la de cierre';
+    else if (day.from >= day.to)
+      errors[`hours.${key}`] = 'El cierre debe ser después de la apertura';
+  }
+  if (draft.hours.notes.trim().length > 200) errors.hoursNotes = 'Máximo 200 caracteres';
 
   if (draft.location === OTHER_LOCATION) {
     if (clean(draft.otherCity).length < 2) errors.otherCity = 'Escribe la ciudad';
@@ -117,6 +220,19 @@ export function toPatch(draft, store, { lockedIdentity }) {
     if (moved && place.commercialCenter !== (store.commercialCenter ?? null)) {
       patch.commercialCenter = place.commercialCenter;
     }
+  }
+
+  // Estos se pueden vaciar: null los quita
+  const template = clean(draft.whatsappTemplate) || null;
+  if (template !== (store.whatsappTemplate ?? null)) patch.whatsappTemplate = template;
+  const email = clean(draft.contactEmail).toLowerCase() || null;
+  if (email !== (store.contactEmail ?? null)) patch.contactEmail = email;
+  const website = clean(draft.website) || null;
+  if (website !== (store.website ?? null)) patch.website = website;
+  if (draft.catalogPaused !== (store.catalogPaused === true))
+    patch.catalogPaused = draft.catalogPaused;
+  if (!sameHours(draft.hours, hoursDraft(store.openingHours))) {
+    patch.openingHours = hoursPayload(draft.hours);
   }
   return patch;
 }

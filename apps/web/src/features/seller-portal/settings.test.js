@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  describeHours,
   draftFromStore,
+  hoursDraft,
+  hoursPayload,
   identityLocked,
   missingForVerification,
   toPatch,
@@ -195,5 +198,126 @@ describe('missingForVerification', () => {
         address: null,
       }),
     ).toEqual(['NIT', 'WhatsApp de ventas', 'Ciudad y departamento', 'Dirección']);
+  });
+});
+
+describe('horario de atención', () => {
+  const saved = {
+    monday: { open: '09:00', close: '18:00' },
+    sunday: null,
+    notes: 'Festivos cerrado',
+  };
+
+  it('un día ausente o null se edita como cerrado, con las horas habituales listas', () => {
+    const hours = hoursDraft(saved);
+    expect(hours.days.monday).toEqual({ open: true, from: '09:00', to: '18:00' });
+    expect(hours.days.sunday).toEqual({ open: false, from: '09:00', to: '18:00' });
+    expect(hours.days.tuesday.open).toBe(false);
+    expect(hours.notes).toBe('Festivos cerrado');
+    expect(hoursDraft(null).notes).toBe('');
+  });
+
+  it('hoursPayload manda los 7 días: { open, close } o null, y la nota solo si hay', () => {
+    const payload = hoursPayload(hoursDraft(saved));
+    expect(Object.keys(payload)).toEqual([
+      'monday',
+      'tuesday',
+      'wednesday',
+      'thursday',
+      'friday',
+      'saturday',
+      'sunday',
+      'notes',
+    ]);
+    expect(payload.monday).toEqual({ open: '09:00', close: '18:00' });
+    expect(payload.tuesday).toBeNull();
+    expect(hoursPayload(hoursDraft(null))).not.toHaveProperty('notes');
+  });
+
+  it('describeHours lista solo los días con información y la nota', () => {
+    expect(describeHours(null)).toBeNull();
+    expect(describeHours({})).toBeNull();
+    const view = describeHours(saved);
+    expect(view.rows).toEqual([
+      { key: 'monday', label: 'Lunes', text: '09:00 – 18:00' },
+      { key: 'sunday', label: 'Domingo', text: 'Cerrado' },
+    ]);
+    expect(view.notes).toBe('Festivos cerrado');
+    expect(describeHours({ notes: 'Solo con cita' })).toEqual({ rows: [], notes: 'Solo con cita' });
+  });
+
+  it('abrir un día sin horas o con el cierre antes de la apertura es un error', () => {
+    const draft = draftFromStore({ ...store, openingHours: null });
+    draft.hours.days.friday = { open: true, from: '', to: '18:00' };
+    draft.hours.days.monday = { open: true, from: '18:00', to: '09:00' };
+    draft.hours.days.tuesday = { open: true, from: '09:00', to: '09:00' };
+    const errors = validateDraft(draft, open);
+    expect(errors['hours.friday']).toMatch(/apertura y la de cierre/);
+    expect(errors['hours.monday']).toMatch(/después de la apertura/);
+    expect(errors['hours.tuesday']).toMatch(/después de la apertura/);
+  });
+
+  it('un día cerrado no se valida y la nota se limita a 200 caracteres', () => {
+    const draft = draftFromStore({ ...store, openingHours: null });
+    draft.hours.days.monday = { open: false, from: '18:00', to: '09:00' };
+    expect(validateDraft(draft, open)).toEqual({});
+    draft.hours.notes = 'x'.repeat(201);
+    expect(validateDraft(draft, open).hoursNotes).toMatch(/200/);
+  });
+
+  it('sin tocar el horario no se envía; al cambiarlo se envía completo', () => {
+    const withHours = { ...store, openingHours: saved };
+    expect(toPatch(draftFromStore(withHours), withHours, open)).toEqual({});
+    const draft = draftFromStore(withHours);
+    draft.hours.days.monday.to = '17:00';
+    expect(toPatch(draft, withHours, open).openingHours.monday).toEqual({
+      open: '09:00',
+      close: '17:00',
+    });
+  });
+});
+
+describe('plantilla, contacto y pausa en el borrador', () => {
+  it('toPatch envía solo lo que cambió y null para quitar', () => {
+    const base = {
+      ...store,
+      whatsappTemplate: 'Hola',
+      contactEmail: 'a@b.co',
+      website: 'https://b.co',
+    };
+    const draft = draftFromStore(base);
+    expect(toPatch(draft, base, open)).toEqual({});
+    draft.whatsappTemplate = '';
+    draft.contactEmail = 'NUEVO@B.CO';
+    draft.catalogPaused = true;
+    expect(toPatch(draft, base, open)).toEqual({
+      whatsappTemplate: null,
+      contactEmail: 'nuevo@b.co',
+      catalogPaused: true,
+    });
+  });
+
+  it('valida los marcadores de la plantilla, el correo y el sitio web', () => {
+    const draft = draftFromStore(store);
+    draft.whatsappTemplate = 'Hola {producto} {nombre}';
+    draft.contactEmail = 'sin-arroba';
+    draft.website = 'ftp://tienda.com';
+    const errors = validateDraft(draft, open);
+    expect(errors.whatsappTemplate).toMatch(/\{nombre\}/);
+    expect(errors.contactEmail).toBeDefined();
+    expect(errors.website).toBeDefined();
+    draft.whatsappTemplate = 'Hola {producto} a {precio} en {plataforma}';
+    draft.contactEmail = 'ventas@tienda.com';
+    draft.website = 'https://tienda.com/catalogo';
+    expect(validateDraft(draft, open)).toEqual({});
+  });
+
+  it('limita la plantilla a 300 caracteres y exige un dominio en el sitio web', () => {
+    const draft = draftFromStore(store);
+    draft.whatsappTemplate = 'x'.repeat(301);
+    draft.website = 'https://localhost';
+    const errors = validateDraft(draft, open);
+    expect(errors.whatsappTemplate).toMatch(/300/);
+    expect(errors.website).toBeDefined();
   });
 });
