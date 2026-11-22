@@ -10,10 +10,12 @@ import {
   getAnalyticsSummary,
   getMyStore,
   getSellerOffers,
+  getSupportNumber,
   getVerificationStatus,
   setSellerOfferStatus,
   updateSellerOffer,
   uploadOfferImage,
+  uploadStoreLogo,
 } from './api.js';
 
 // Las claves llevan el id del usuario: al cambiar de cuenta nunca se ven datos de la anterior.
@@ -172,6 +174,33 @@ export function useUpdateStore(userId) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body) => updateMyStore(body),
+    onSuccess: (store) => client.setQueryData(['seller', userId, 'store'], store),
+  });
+}
+
+/** Número de soporte de la plataforma (público); cambia muy poco. */
+export function useSupportNumber() {
+  return useQuery({
+    queryKey: ['support'],
+    queryFn: ({ signal }) => getSupportNumber({ signal }),
+    staleTime: 600_000,
+  });
+}
+
+/** Cambia el logo: sube el archivo y guarda su clave en la tienda. */
+export function useChangeLogo(userId) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (file) => updateMyStore({ logoKey: await uploadStoreLogo(file) }),
+    onSuccess: (store) => client.setQueryData(['seller', userId, 'store'], store),
+  });
+}
+
+/** Quita el logo (logoKey: null). */
+export function useRemoveLogo(userId) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => updateMyStore({ logoKey: null }),
     onSuccess: (store) => client.setQueryData(['seller', userId, 'store'], store),
   });
 }

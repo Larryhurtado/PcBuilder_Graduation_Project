@@ -4,6 +4,7 @@ import {
   sellerOfferResponseSchema,
   sellerOffersResponseSchema,
   storeResponseSchema,
+  supportResponseSchema,
   verificationStatusSchema,
 } from '@hw/contracts';
 import { apiFetch } from '../../shared/api/client.js';
@@ -81,4 +82,25 @@ export async function uploadOfferImage(file) {
   );
   await apiFetch(uploadUrl.replace(/^\/api\/v1/, ''), { method: 'PUT', rawBody: file });
   return storageKey;
+}
+
+/**
+ * Sube el logo de la tienda en dos pasos (presign y envío crudo) y devuelve la clave que luego va
+ * en `logoKey` de PATCH /seller/store. No exige negocio verificado.
+ * @param {File} file
+ */
+export async function uploadStoreLogo(file) {
+  const { uploadUrl, storageKey } = presignResponseSchema.parse(
+    await apiFetch('/seller/store/logo/presign', {
+      method: 'POST',
+      body: { fileName: file.name, mimeType: file.type, sizeBytes: file.size },
+    }),
+  );
+  await apiFetch(uploadUrl.replace(/^\/api\/v1/, ''), { method: 'PUT', rawBody: file });
+  return storageKey;
+}
+
+/** Número de WhatsApp de soporte de la plataforma (GET /support); `null` si no está configurado. */
+export async function getSupportNumber({ signal } = {}) {
+  return supportResponseSchema.parse(await apiFetch('/support', { signal })).whatsappE164;
 }

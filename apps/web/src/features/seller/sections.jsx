@@ -1,8 +1,9 @@
 import { Link } from 'react-router';
 import { getErrorMessage } from '../../shared/api/client.js';
-import { formatCOP, formatLocation, initials } from '../../shared/lib/format.js';
+import { formatCOP, formatLocation } from '../../shared/lib/format.js';
 import Container from '../../shared/ui/Container.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
+import StoreAvatar from '../../shared/ui/StoreAvatar.jsx';
 import { useStores } from '../stores/queries.js';
 
 const cardClass = 'rounded-2xl bg-surface-container p-space-lg';
@@ -422,12 +423,11 @@ export function Proof() {
           className="flex flex-col gap-space-md rounded-2xl bg-surface-container p-space-lg md:flex-row md:items-center md:justify-between"
         >
           <div className="flex items-start gap-space-md">
-            <span
-              aria-hidden="true"
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-surface text-headline-sm text-primary"
-            >
-              {initials(featured.name)}
-            </span>
+            <StoreAvatar
+              name={featured.name}
+              logoUrl={featured.logoUrl}
+              className="h-14 w-14 rounded-2xl text-headline-sm"
+            />
             <div className="space-y-1">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-outline">
                 Una de las tiendas verificadas

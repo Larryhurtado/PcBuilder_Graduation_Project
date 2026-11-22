@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -89,18 +89,27 @@ describe('Ajustes de tienda: pantalla', () => {
     );
   });
 
-  it('lo que aún no existe está deshabilitado como "Próximamente"', async () => {
+  it('lo que aún no existe sigue deshabilitado como "Próximamente"', async () => {
     await open();
-    expect(screen.getByRole('button', { name: /Cambiar logo/ })).toBeDisabled();
-    expect(screen.getByLabelText(/Plantilla del mensaje de WhatsApp/)).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Editar horario' })).toBeDisabled();
     expect(
       screen.getByRole('switch', { name: /Alertas de bajo stock.*próximamente/i }),
     ).toBeDisabled();
-    expect(screen.getByRole('switch', { name: /Pausar catálogo.*próximamente/i })).toBeDisabled();
+  });
+
+  it('sin número de soporte configurado, "Contactar" está deshabilitado', async () => {
+    await open();
     expect(screen.getByRole('button', { name: 'Contactar' })).toBeDisabled();
   });
 
+  it('con número de soporte, "Contactar por WhatsApp" abre el chat de soporte', async () => {
+    server.use(
+      http.get(route('/support'), () => HttpResponse.json({ whatsappE164: '+573001234567' })),
+    );
+    await open();
+    const link = await screen.findByRole('link', { name: 'Contactar por WhatsApp' });
+    expect(link.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/573001234567\?text=/);
+    expect(link).toHaveAttribute('target', '_blank');
+  });
   it('si no carga el negocio ofrece reintentar', async () => {
     server.use(http.get(route('/seller/store'), () => HttpResponse.error()));
     signInMock(seller);
@@ -340,5 +349,233 @@ describe('Ajustes de tienda: seguridad y accesos', () => {
     await fill(user, seller.password, 'Nueva12345');
     await screen.findByText('Actualizamos tu contraseña.');
     expect(calls).toHaveLength(0);
+  });
+});
+
+const day = (name) => ({
+  open: screen.getByLabelText(`${name}: abierto`),
+  from: () => screen.getByLabelText(`${name}: hora de apertura`),
+  to: () => screen.getByLabelText(`${name}: hora de cierre`),
+});
+const setTime = (input, value) => fireEvent.change(input, { target: { value } });
+
+describe('Ajustes de tienda: horario de atención', () => {
+  it('sin horario guardado todos los días salen cerrados', async () => {
+    await open();
+    for (const name of ['Lunes', 'Sábado', 'Domingo']) {
+      expect(day(name).open).not.toBeChecked();
+    }
+    expect(screen.getAllByText('Cerrado')).toHaveLength(7);
+  });
+
+  it('abrir un día muestra las horas habituales y guardar envía los 7 días', async () => {
+    const calls = capturePatch();
+    const { user } = await open();
+    await user.click(day('Lunes').open);
+    expect(day('Lunes').from()).toHaveValue('09:00');
+    expect(day('Lunes').to()).toHaveValue('18:00');
+    setTime(day('Lunes').to(), '17:30');
+    await user.click(saveButtons()[0]);
+    expect(await screen.findByText('Cambios guardados.')).toBeInTheDocument();
+    expect(calls).toEqual([
+      {
+        openingHours: {
+          monday: { open: '09:00', close: '17:30' },
+          tuesday: null,
+          wednesday: null,
+          thursday: null,
+          friday: null,
+          saturday: null,
+          sunday: null,
+        },
+      },
+    ]);
+  });
+
+  it('"Copiar el del lunes" abre toda la semana con el mismo horario', async () => {
+    const calls = capturePatch();
+    const { user } = await open();
+    await user.click(day('Lunes').open);
+    setTime(day('Lunes').from(), '08:00');
+    await user.click(screen.getByRole('button', { name: /Copiar el del lunes/ }));
+    expect(day('Domingo').open).toBeChecked();
+    expect(day('Domingo').from()).toHaveValue('08:00');
+    await user.click(saveButtons()[0]);
+    await screen.findByText('Cambios guardados.');
+    expect(calls[0].openingHours.sunday).toEqual({ open: '08:00', close: '18:00' });
+    expect(calls[0].openingHours.wednesday).toEqual({ open: '08:00', close: '18:00' });
+  });
+
+  it('la nota del horario se guarda junto con los días', async () => {
+    const calls = capturePatch();
+    const { user } = await open();
+    await user.type(field(/Nota del horario/), 'Festivos cerrado');
+    await user.click(saveButtons()[0]);
+    await screen.findByText('Cambios guardados.');
+    expect(calls[0].openingHours.notes).toBe('Festivos cerrado');
+  });
+
+  it('el cierre debe ser después de la apertura y no deja guardar', async () => {
+    const calls = capturePatch();
+    const { user } = await open();
+    await user.click(day('Martes').open);
+    setTime(day('Martes').to(), '08:00');
+    await user.click(saveButtons()[0]);
+    expect(
+      await screen.findByText('El cierre debe ser después de la apertura'),
+    ).toBeInTheDocument();
+    expect(day('Martes').to()).toHaveAttribute('aria-invalid', 'true');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('un horario ya guardado se carga tal cual al volver a abrir', async () => {
+    const { user, unmount } = await open();
+    await user.click(day('Viernes').open);
+    setTime(day('Viernes').from(), '10:00');
+    await user.click(saveButtons()[0]);
+    await screen.findByText('Cambios guardados.');
+    unmount();
+    await open();
+    expect(day('Viernes').open).toBeChecked();
+    expect(day('Viernes').from()).toHaveValue('10:00');
+    expect(day('Lunes').open).not.toBeChecked();
+    expect(screen.getByText('No hay cambios por guardar.')).toBeInTheDocument();
+  });
+});
+
+describe('Ajustes de tienda: plantilla de WhatsApp', () => {
+  it('muestra cómo se verá el mensaje y los marcadores se reemplazan', async () => {
+    const { user } = await open();
+    expect(screen.getByLabelText('Así se verá el mensaje')).toHaveTextContent(
+      /¿Sigue disponible\?/,
+    );
+    await user.type(field(/Plantilla del mensaje/), 'Quiero ');
+    await user.click(screen.getByRole('button', { name: '{producto}' }));
+    await user.type(field(/Plantilla del mensaje/), ' por ');
+    await user.click(screen.getByRole('button', { name: '{precio}' }));
+    expect(screen.getByLabelText('Así se verá el mensaje')).toHaveTextContent(
+      'Quiero AMD Ryzen 5 7600 por 849.000 COP',
+    );
+  });
+
+  it('guarda la plantilla y vaciarla la quita (null)', async () => {
+    const calls = capturePatch();
+    const { user } = await open();
+    fireEvent.change(field(/Plantilla del mensaje/), {
+      target: { value: 'Hola, me interesa {producto}' },
+    });
+    await user.click(saveButtons()[0]);
+    await screen.findByText('Cambios guardados.');
+    expect(calls[0]).toEqual({ whatsappTemplate: 'Hola, me interesa {producto}' });
+    await user.clear(field(/Plantilla del mensaje/));
+    await user.click(saveButtons()[0]);
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]).toEqual({ whatsappTemplate: null });
+  });
+
+  it('rechaza un marcador desconocido antes de enviar', async () => {
+    const calls = capturePatch();
+    const { user } = await open();
+    fireEvent.change(field(/Plantilla del mensaje/), { target: { value: 'Hola {nombre}' } });
+    await user.click(saveButtons()[0]);
+    expect(await screen.findByText(/No reconozco: .nombre./)).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('Ajustes de tienda: contacto y pausa del catálogo', () => {
+  it('guarda correo y sitio web, y los vacíos van como null', async () => {
+    const calls = capturePatch();
+    const { user } = await open();
+    await user.type(field('Correo de contacto'), 'Ventas@Tecno.com');
+    await user.type(field('Sitio web'), 'https://tecno.com');
+    await user.click(saveButtons()[0]);
+    await screen.findByText('Cambios guardados.');
+    expect(calls[0]).toEqual({ contactEmail: 'ventas@tecno.com', website: 'https://tecno.com' });
+    await user.clear(field('Sitio web'));
+    await user.click(saveButtons()[0]);
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]).toEqual({ website: null });
+  });
+
+  it('valida el correo y que el sitio empiece por http(s)://', async () => {
+    const calls = capturePatch();
+    const { user } = await open();
+    await user.type(field('Correo de contacto'), 'sin-arroba');
+    await user.type(field('Sitio web'), 'tecno.com');
+    await user.click(saveButtons()[0]);
+    expect(await screen.findByText(/Escribe un correo válido/)).toBeInTheDocument();
+    expect(screen.getByText(/Debe empezar por http/)).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('pausar el catálogo avisa qué pasa y se guarda con "Guardar cambios"', async () => {
+    const calls = capturePatch();
+    const { user } = await open();
+    const pause = screen.getByRole('switch', { name: 'Pausar catálogo temporalmente' });
+    expect(pause).toHaveAttribute('aria-checked', 'false');
+    await user.click(pause);
+    expect(pause).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText(/los compradores no ven ninguna de tus ofertas/)).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+    await user.click(saveButtons()[0]);
+    await screen.findByText('Cambios guardados.');
+    expect(calls[0]).toEqual({ catalogPaused: true });
+  });
+});
+
+describe('Ajustes de tienda: logo', () => {
+  const picker = () => screen.getByLabelText('Archivo del logo');
+  const png = (size = 1000) => new File([new Uint8Array(size)], 'logo.png', { type: 'image/png' });
+
+  it('sin logo ofrece subirlo; con uno, cambiarlo y quitarlo', async () => {
+    const { user } = await open();
+    expect(screen.getByRole('button', { name: 'Subir logo' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Quitar logo' })).not.toBeInTheDocument();
+    await user.upload(picker(), png());
+    expect(await screen.findByText('Logo actualizado.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Cambiar logo' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Quitar logo' }));
+    expect(await screen.findByText('Logo quitado.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Subir logo' })).toBeInTheDocument();
+  });
+
+  it('sube en dos pasos y guarda la clave con PATCH logoKey', async () => {
+    const calls = capturePatch();
+    const { user } = await open();
+    await user.upload(picker(), png());
+    await screen.findByText('Logo actualizado.');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].logoKey.startsWith('logos/')).toBe(true);
+  });
+
+  it('rechaza un archivo que no es JPG ni PNG sin llamar a la API', async () => {
+    const calls = capturePatch();
+    await open();
+    fireEvent.change(picker(), {
+      target: { files: [new File(['x'], 'logo.gif', { type: 'image/gif' })] },
+    });
+    expect(await screen.findByText('El logo debe ser una imagen JPG o PNG.')).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('rechaza un archivo de más de 5 MB', async () => {
+    const { user } = await open();
+    await user.upload(picker(), png(5 * 1024 * 1024 + 1));
+    expect(await screen.findByText(/pesa más de 5 MB/)).toBeInTheDocument();
+  });
+
+  it('si el servidor rechaza la imagen lo dice', async () => {
+    server.use(
+      http.post(route('/seller/store/logo/presign'), () =>
+        HttpResponse.json(
+          { code: 'FILE_REJECTED', message: 'x', details: null, requestId: 'r' },
+          { status: 422 },
+        ),
+      ),
+    );
+    const { user } = await open();
+    await user.upload(picker(), png());
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 });

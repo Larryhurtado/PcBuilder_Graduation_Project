@@ -282,3 +282,99 @@ describe('Perfil de tienda: estados', () => {
     expect(screen.getByRole('status', { name: 'Cargando tienda' })).toBeInTheDocument();
   });
 });
+
+describe('Perfil de tienda: horario, contacto y logo', () => {
+  const withExtras = (extra) =>
+    server.use(
+      http.get('*/api/v1/stores/:id', ({ params }) =>
+        params.id === store.id ? HttpResponse.json({ ...store, ...extra }) : undefined,
+      ),
+    );
+
+  it('sin horario ni contacto no aparecen esas tarjetas', async () => {
+    await open();
+    expect(screen.queryByText('Horario de atención')).not.toBeInTheDocument();
+    expect(screen.queryByText('Contacto')).not.toBeInTheDocument();
+  });
+
+  it('muestra la semana con los días que tienen información y la nota', async () => {
+    withExtras({
+      openingHours: {
+        monday: { open: '09:00', close: '18:00' },
+        saturday: { open: '10:00', close: '14:00' },
+        sunday: null,
+        notes: 'Festivos cerrado',
+      },
+    });
+    await open();
+    const card = within(await screen.findByLabelText('Horario de atención'));
+    expect(card.getByText('Lunes')).toBeInTheDocument();
+    expect(card.getByText('09:00 – 18:00')).toBeInTheDocument();
+    expect(card.getByText('10:00 – 14:00')).toBeInTheDocument();
+    expect(card.getByText('Cerrado')).toBeInTheDocument();
+    expect(card.queryByText('Martes')).not.toBeInTheDocument();
+    expect(card.getByText('Festivos cerrado')).toBeInTheDocument();
+  });
+
+  it('el título dice si hoy abre o está cerrado', async () => {
+    const all = Object.fromEntries(
+      ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((day) => [
+        day,
+        { open: '08:00', close: '17:00' },
+      ]),
+    );
+    withExtras({ openingHours: all });
+    await open();
+    expect(await screen.findByText(/^Hoy/)).toHaveTextContent('Hoy 08:00 – 17:00');
+  });
+
+  it('con todos los días cerrados dice "Hoy cerrado"', async () => {
+    const closed = Object.fromEntries(
+      ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((day) => [
+        day,
+        null,
+      ]),
+    );
+    withExtras({ openingHours: closed });
+    await open();
+    expect(await screen.findByText('Hoy cerrado')).toBeInTheDocument();
+  });
+
+  it('el correo y el sitio web son enlaces; el sitio se abre en otra pestaña', async () => {
+    withExtras({ contactEmail: 'ventas@tecno.com', website: 'https://tecno.com/' });
+    await open();
+    expect(await screen.findByRole('link', { name: 'Escribir un correo' })).toHaveAttribute(
+      'href',
+      'mailto:ventas@tecno.com',
+    );
+    const web = screen.getByRole('link', { name: /tecno\.com/ });
+    expect(web).toHaveAttribute('href', 'https://tecno.com/');
+    expect(web).toHaveAttribute('target', '_blank');
+    expect(web).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  });
+
+  it('con solo el sitio web ofrece visitarlo', async () => {
+    withExtras({ website: 'https://tecno.com' });
+    await open();
+    expect(await screen.findByRole('link', { name: /Visitar el sitio web/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Escribir un correo' })).not.toBeInTheDocument();
+  });
+
+  it('el logo reemplaza a las iniciales', async () => {
+    withExtras({ logoUrl: 'https://example.test/logo.png' });
+    await open();
+    await waitFor(() =>
+      expect(document.querySelector('h1').closest('div.flex').querySelector('img')).toHaveAttribute(
+        'src',
+        'https://example.test/logo.png',
+      ),
+    );
+  });
+
+  it('sin logo se ven las iniciales de la tienda', async () => {
+    await open();
+    const header = document.querySelector('h1').closest('div.flex');
+    expect(header.querySelector('img')).toBeNull();
+    expect(header.textContent).toContain('TC');
+  });
+});

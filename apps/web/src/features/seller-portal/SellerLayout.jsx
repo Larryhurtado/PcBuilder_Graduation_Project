@@ -9,6 +9,7 @@ import Dialog from '../../shared/ui/Dialog.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
 import NoticeHost from '../../shared/ui/NoticeHost.jsx';
 import OfflineBanner from '../../shared/ui/OfflineBanner.jsx';
+import StoreAvatar from '../../shared/ui/StoreAvatar.jsx';
 import { useMyStore, useVerificationStatus } from './queries.js';
 import { describeVerification, TONES } from './verification.js';
 
@@ -81,12 +82,11 @@ function StoreCard({ store, verification, onNavigate }) {
   return (
     <div className="space-y-space-sm rounded-2xl bg-surface-container p-space-sm">
       <div className="flex items-center gap-space-sm">
-        <span
-          aria-hidden="true"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface text-label-md text-primary"
-        >
-          {initials(store?.tradeName ?? 'Mi negocio')}
-        </span>
+        <StoreAvatar
+          name={store?.tradeName ?? 'Mi negocio'}
+          logoUrl={store?.logoUrl}
+          className="h-10 w-10 rounded-xl"
+        />
         <div className="min-w-0">
           <p className="truncate text-label-md text-on-surface">
             {store?.tradeName ?? 'Mi negocio'}

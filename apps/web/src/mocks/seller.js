@@ -3,6 +3,7 @@
 import {
   analyticsSummaryQuerySchema,
   convertBodySchema,
+  presignBodySchema,
   updateStoreBodySchema,
 } from '@hw/contracts';
 import { http, HttpResponse } from 'msw';
@@ -37,6 +38,10 @@ function seed() {
       latitude: null,
       longitude: null,
       openingHours: null,
+      whatsappTemplate: null,
+      contactEmail: null,
+      website: null,
+      catalogPaused: false,
       isVerified: true,
     },
   };
@@ -67,6 +72,10 @@ const newStore = ({ legalName, tradeName }, userId) => ({
   latitude: null,
   longitude: null,
   openingHours: null,
+  whatsappTemplate: null,
+  contactEmail: null,
+  website: null,
+  catalogPaused: false,
   isVerified: false,
 });
 
@@ -124,13 +133,42 @@ export const sellerHandlers = [
     }
     const parsed = updateStoreBodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return error(422, 'VALIDATION_ERROR', 'Hay datos que no son válidos.');
+    const { logoKey, ...fields } = parsed.data;
     const store = {
       ...(stores[user.id] ?? newStore({ legalName: '—', tradeName: '—' }, user.id)),
-      ...parsed.data,
+      ...fields,
     };
+    // El logo se sube antes (presign): su clave pasa a ser la dirección con la que se ve
+    if (logoKey !== undefined) store.logoUrl = logoKey === null ? null : `/storage/${logoKey}`;
     stores = { ...stores, [user.id]: store };
     return HttpResponse.json({ store: publicStore(store) });
   }),
+
+  // Logo de la tienda: igual que las fotos de ofertas, pero sin exigir comercio verificado
+  http.post(api('/seller/store/logo/presign'), async ({ request }) => {
+    const guard = sellerGuard(request);
+    if (guard.response) return guard.response;
+    const parsed = presignBodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return error(422, 'FILE_REJECTED', 'El archivo no es una imagen válida.');
+    const name = `${crypto.randomUUID()}.${parsed.data.mimeType === 'image/png' ? 'png' : 'jpg'}`;
+    return HttpResponse.json({
+      uploadUrl: `/api/v1/seller/store/logo/${name}`,
+      storageKey: `logos/${guard.store.id}/${name}`,
+    });
+  }),
+  http.put(api('/seller/store/logo/:name'), async ({ request }) => {
+    const guard = sellerGuard(request);
+    if (guard.response) return guard.response;
+    const type = request.headers.get('content-type')?.split(';')[0].trim();
+    const bytes = await request.arrayBuffer();
+    if (!['image/jpeg', 'image/png'].includes(type) || bytes.byteLength === 0) {
+      return error(422, 'FILE_REJECTED', 'El archivo no es una imagen válida.');
+    }
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // Número de soporte de la plataforma: el simulado no tiene uno configurado
+  http.get(api('/support'), () => HttpResponse.json({ whatsappE164: null })),
 
   http.get(api('/seller/store'), ({ request }) => {
     const guard = sellerGuard(request);
