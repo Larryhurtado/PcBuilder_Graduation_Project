@@ -2,16 +2,38 @@ import { useEffect, useState } from 'react';
 import Icon from './Icon.jsx';
 
 /**
- * Campo de búsqueda: busca solo al dejar de escribir (o con Enter). Para vaciarlo cuando cambia la
- * URL, quien lo usa le pone un `key` que dependa del valor de la URL.
+ * Campo de búsqueda: busca solo al dejar de escribir (o con Enter). `initial` es el valor que hoy
+ * tiene la URL. Si cambia por fuera (limpiar los filtros, "atrás"), el campo lo sigue; si cambió
+ * porque se buscó desde aquí, no se pisa lo que la persona sigue escribiendo, y el campo nunca se
+ * vuelve a montar (así no pierde el foco a mitad de palabra).
  * @param {{ initial: string, onSearch: (value: string) => void, label: string, placeholder: string, className?: string }} props
  */
 export default function SearchField({ initial, onSearch, label, placeholder, className = '' }) {
   const [value, setValue] = useState(initial);
+  // Lo último que este campo mandó a buscar, y el último `initial` que ya se tuvo en cuenta
+  const [sent, setSent] = useState(initial);
+  const [seen, setSeen] = useState(initial);
+
+  if (initial !== seen) {
+    setSeen(initial);
+    if (initial !== sent) {
+      setValue(initial);
+      setSent(initial);
+    }
+  }
+
+  const search = (text) => {
+    setSent(text);
+    onSearch(text);
+  };
 
   useEffect(() => {
     if (value.trim() === initial) return undefined;
-    const timer = setTimeout(() => onSearch(value.trim()), 350);
+    const timer = setTimeout(() => {
+      const text = value.trim();
+      setSent(text);
+      onSearch(text);
+    }, 350);
     return () => clearTimeout(timer);
   }, [value, initial, onSearch]);
 
@@ -20,7 +42,7 @@ export default function SearchField({ initial, onSearch, label, placeholder, cla
       role="search"
       onSubmit={(event) => {
         event.preventDefault();
-        onSearch(value.trim());
+        search(value.trim());
       }}
       className={`relative flex-1 ${className}`}
     >

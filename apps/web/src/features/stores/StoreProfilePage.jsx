@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError, getErrorMessage } from '../../shared/api/client.js';
 import { PLATFORM_NAME } from '../../shared/config.js';
+import { copyText } from '../../shared/lib/clipboard.js';
 import { formatLocation, formatPhone, initials } from '../../shared/lib/format.js';
 import { categoryLabels } from '../../shared/lib/specs.js';
 import ButtonLink from '../../shared/ui/ButtonLink.jsx';
@@ -58,98 +59,139 @@ function Breadcrumb({ name }) {
   );
 }
 
-function ContactItem({ icon, label, children }) {
+/**
+ * Tarjeta de información del encabezado: ícono en un círculo, el dato principal destacado y el
+ * detalle debajo. `tone="ok"` es la del comercio verificado.
+ */
+function InfoCard({ icon, label, title, tone = 'default', as: Tag = 'div', children, ...props }) {
+  const ok = tone === 'ok';
   return (
-    <div className="flex items-start gap-space-sm rounded-xl bg-surface p-space-sm">
-      <Icon name={icon} className="mt-0.5 text-[20px] text-outline" />
-      <div className="min-w-0">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-outline">{label}</p>
-        <div className="text-body-sm text-on-surface">{children}</div>
+    <Tag
+      {...props}
+      className="flex flex-col gap-space-sm rounded-2xl border border-outline-variant/50 bg-surface p-space-md"
+    >
+      <div className="flex items-center gap-space-sm">
+        <span
+          aria-hidden="true"
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+            ok ? 'bg-compatible/12 text-compatible' : 'bg-surface-container-high text-primary'
+          }`}
+        >
+          <Icon name={icon} className="text-[22px]" />
+        </span>
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-outline">{label}</p>
       </div>
-    </div>
+      <p className="min-w-0 text-headline-sm leading-snug text-on-surface">{title}</p>
+      <div className="min-w-0 space-y-1 text-body-sm text-on-surface-variant">{children}</div>
+    </Tag>
   );
 }
 
-function ProfileHeader({ store }) {
+/** Enlace a un mapa con la dirección de la tienda (se abre en otra pestaña). */
+const mapUrl = (store) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    [store.name, store.address, store.commercialCenter, store.city, 'Colombia']
+      .filter(Boolean)
+      .join(', '),
+  )}`;
+
+function ProfileHeader({ store, onShare }) {
   const phone = formatPhone(store.whatsappE164);
   const location = formatLocation(store);
+  const hasPlace = Boolean(store.commercialCenter || store.address || location);
 
   return (
-    <div className="grid gap-space-md rounded-2xl bg-surface-container p-space-md lg:grid-cols-[minmax(0,1fr)_18rem] lg:p-space-lg">
-      <div className="space-y-space-md">
-        <div className="flex items-start gap-space-md">
-          <span
-            aria-hidden="true"
-            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-surface text-headline-sm text-primary"
-          >
-            {initials(store.name)}
-          </span>
-          <div className="min-w-0 space-y-1">
-            <h1 className="text-headline-lg-mobile text-on-surface md:text-headline-lg">
-              {store.name}
-            </h1>
-            <span className="inline-flex items-center gap-1 rounded bg-compatible/12 px-2 py-0.5 text-[11px] font-medium text-compatible">
-              <Icon name="verified" className="text-[13px]" />
-              Comercio verificado
+    <div className="space-y-space-lg rounded-2xl bg-surface-container p-space-md lg:p-space-lg">
+      <div className="flex flex-col justify-between gap-space-md lg:flex-row lg:items-start">
+        <div className="space-y-space-md">
+          <div className="flex items-start gap-space-md">
+            <span
+              aria-hidden="true"
+              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-surface text-headline-sm text-primary"
+            >
+              {initials(store.name)}
             </span>
+            <div className="min-w-0 space-y-1">
+              <h1 className="text-headline-lg-mobile text-on-surface md:text-headline-lg">
+                {store.name}
+              </h1>
+              <span className="inline-flex items-center gap-1 rounded bg-compatible/12 px-2 py-0.5 text-[11px] font-medium text-compatible">
+                <Icon name="verified" className="text-[13px]" />
+                Comercio verificado
+              </span>
+            </div>
           </div>
-        </div>
 
-        {store.description && (
-          <p className="max-w-3xl text-body-md text-on-surface-variant">{store.description}</p>
-        )}
-
-        <div className="grid gap-space-xs sm:grid-cols-2">
-          {(store.commercialCenter || store.address || location) && (
-            <ContactItem icon="location_on" label="Ubicación">
-              {store.commercialCenter && <p>{store.commercialCenter}</p>}
-              {store.address && <p className="text-on-surface-variant">{store.address}</p>}
-              {location && <p className="text-on-surface-variant">{location}</p>}
-            </ContactItem>
+          {store.description && (
+            <p className="max-w-3xl text-body-md text-on-surface-variant">{store.description}</p>
           )}
-          <ContactItem icon="call" label="WhatsApp">
-            {phone ? (
-              <p className="tnum">{phone}</p>
-            ) : (
-              <p className="text-outline">No disponible</p>
-            )}
-          </ContactItem>
         </div>
 
-        <div className="flex flex-wrap gap-space-xs">
+        <div className="flex flex-wrap gap-space-xs lg:justify-end">
           <StoreWhatsAppLink store={store} className="px-5" />
           <button
             type="button"
-            disabled
-            title="Compartir: próximamente"
-            className="flex h-11 cursor-not-allowed items-center gap-2 rounded-xl border border-outline-variant px-4 text-label-md text-on-surface opacity-60"
+            onClick={onShare}
+            className="flex h-11 items-center gap-2 rounded-xl border border-outline-variant px-4 text-label-md text-on-surface transition-colors hover:bg-surface-variant motion-reduce:transition-none"
           >
             <Icon name="share" className="text-[18px]" />
-            Compartir perfil (próximamente)
+            Compartir perfil
           </button>
         </div>
       </div>
 
-      <aside
-        aria-label="Resumen de la tienda"
-        className="space-y-space-sm rounded-2xl bg-surface p-space-md"
-      >
-        <p className="flex items-center gap-1.5 text-label-md text-on-surface">
-          <Icon name="verified_user" className="text-[18px] text-secondary" />
-          Comercio verificado
-        </p>
-        <p className="tnum">
-          <span className="text-headline-lg-mobile text-on-surface md:text-headline-lg">
-            {store.offersCount}
-          </span>{' '}
-          <span className="text-label-sm text-secondary">
-            {store.offersCount === 1 ? 'oferta activa' : 'ofertas activas'}
-          </span>
-        </p>
-        <p className="text-body-sm text-on-surface-variant">
-          Confirmamos que el comercio existe. No garantizamos el cumplimiento de sus ofertas.
-        </p>
-      </aside>
+      <div className="grid gap-space-md md:grid-cols-3">
+        {hasPlace && (
+          <InfoCard
+            icon="location_on"
+            label="Ubicación"
+            title={store.commercialCenter || location || store.address}
+          >
+            {store.commercialCenter && store.address && <p>{store.address}</p>}
+            {!store.commercialCenter && store.address && location && <p>{store.address}</p>}
+            {store.commercialCenter && location && <p>{location}</p>}
+            <a
+              href={mapUrl(store)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-space-xs inline-flex min-h-11 items-center gap-1 text-label-md text-primary hover:underline md:min-h-0"
+            >
+              Ver en el mapa
+              <Icon name="open_in_new" className="text-[16px]" />
+            </a>
+          </InfoCard>
+        )}
+
+        <InfoCard
+          icon="chat"
+          label="WhatsApp"
+          title={phone ? <span className="tnum">{phone}</span> : 'No disponible'}
+        >
+          {phone ? (
+            <p>Escríbele directo a la tienda y confirma la disponibilidad antes de ir.</p>
+          ) : (
+            <p>Esta tienda aún no publicó un número de contacto.</p>
+          )}
+        </InfoCard>
+
+        <InfoCard
+          as="aside"
+          aria-label="Resumen de la tienda"
+          icon="verified_user"
+          tone="ok"
+          label="Comercio verificado"
+          title={
+            <span className="tnum">
+              {store.offersCount}{' '}
+              <span className="text-label-md text-secondary">
+                {store.offersCount === 1 ? 'oferta activa' : 'ofertas activas'}
+              </span>
+            </span>
+          }
+        >
+          <p>Confirmamos que el comercio existe. No garantizamos el cumplimiento de sus ofertas.</p>
+        </InfoCard>
+      </div>
     </div>
   );
 }
@@ -207,6 +249,19 @@ export default function StoreProfilePage() {
 
   const handleSearch = useCallback((q) => update({ q }, { replace: true }), [update]);
 
+  /** Copia el enlace público del perfil de la tienda. */
+  const handleShare = useCallback(async () => {
+    const copied = await copyText(`${window.location.origin}/tiendas/${id}`);
+    setToast(
+      copied
+        ? { message: 'Enlace del perfil copiado.' }
+        : {
+            tone: 'error',
+            message: 'No se pudo copiar el enlace. Cópialo desde la barra del navegador.',
+          },
+    );
+  }, [id]);
+
   const handleAdd = useCallback(
     (offer) => {
       const previous = parts[offer.component.category];
@@ -215,6 +270,7 @@ export default function StoreProfilePage() {
         message: previous
           ? `${offer.component.displayName} reemplazó a ${previous.component.displayName} en tu armado.`
           : `${offer.component.displayName} se agregó a tu armado.`,
+        showBuilder: true,
       });
     },
     [parts, setPart],
@@ -283,7 +339,7 @@ export default function StoreProfilePage() {
   return (
     <Container size="wide" className="space-y-space-lg py-space-lg">
       <Breadcrumb name={store.name} />
-      <ProfileHeader store={store} />
+      <ProfileHeader store={store} onShare={handleShare} />
 
       <section aria-labelledby="catalogo-tienda-title" className="space-y-space-md">
         <div className="space-y-1">
@@ -298,7 +354,6 @@ export default function StoreProfilePage() {
         <div className="space-y-space-sm rounded-2xl bg-surface-container p-space-sm">
           <div className="flex flex-col gap-space-sm md:flex-row md:items-center">
             <SearchField
-              key={filters.q ?? ''}
               initial={filters.q ?? ''}
               label="Buscar en el inventario de la tienda"
               placeholder={`Buscar en ${store.name}`}
@@ -413,13 +468,15 @@ export default function StoreProfilePage() {
       </section>
 
       {toast && (
-        <Toast message={toast.message} onClose={closeToast}>
-          <Link
-            to="/armador"
-            className="flex min-h-11 shrink-0 items-center rounded-lg px-3 text-label-sm text-primary transition-colors hover:bg-surface"
-          >
-            Ver armador
-          </Link>
+        <Toast message={toast.message} tone={toast.tone} onClose={closeToast}>
+          {toast.showBuilder && (
+            <Link
+              to="/armador"
+              className="flex min-h-11 shrink-0 items-center rounded-lg px-3 text-label-sm text-primary transition-colors hover:bg-surface"
+            >
+              Ver armador
+            </Link>
+          )}
         </Toast>
       )}
     </Container>

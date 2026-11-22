@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { offers as allOffers, publicStores } from '../../mocks/data.js';
 import { server } from '../../mocks/node.js';
 import { renderApp } from '../../test/utils.jsx';
@@ -52,9 +52,61 @@ describe('Perfil de tienda: cabecera', () => {
     expect(link.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/573000000001\?text=/);
   });
 
-  it('compartir el perfil está deshabilitado como "Próximamente"', async () => {
+  it('compartir el perfil copia el enlace de la tienda y lo avisa', async () => {
+    const user = userEvent.setup();
     await open();
-    expect(screen.getByRole('button', { name: /Compartir perfil/ })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /Compartir perfil/ }));
+    expect(await screen.findByText('Enlace del perfil copiado.')).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe(
+      `${window.location.origin}/tiendas/${store.id}`,
+    );
+    expect(screen.queryByRole('link', { name: 'Ver armador' })).not.toBeInTheDocument();
+  });
+
+  it('si el navegador no deja copiar lo dice', async () => {
+    const user = userEvent.setup();
+    await open();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denegado'));
+    await user.click(screen.getByRole('button', { name: /Compartir perfil/ }));
+    expect(await screen.findByText(/No se pudo copiar el enlace/)).toBeInTheDocument();
+  });
+
+  it('las tres tarjetas muestran el dato principal y el detalle de la tienda', async () => {
+    await open();
+    const place = screen.getByText('Ubicación').closest('div').parentElement;
+    expect(within(place).getByText(store.commercialCenter)).toBeInTheDocument();
+    expect(within(place).getByText(store.address)).toBeInTheDocument();
+    expect(within(place).getByText(/Valle del Cauca/)).toBeInTheDocument();
+    const whatsapp = screen.getByText('WhatsApp', { selector: 'p' }).closest('div').parentElement;
+    expect(within(whatsapp).getByText('+57 300 000 0001')).toBeInTheDocument();
+    expect(within(whatsapp).getByText(/confirma la disponibilidad/)).toBeInTheDocument();
+  });
+
+  it('la tarjeta de ubicación enlaza a un mapa con la dirección', async () => {
+    await open();
+    const link = screen.getByRole('link', { name: /Ver en el mapa/ });
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    const url = new URL(link.getAttribute('href'));
+    expect(url.hostname).toBe('www.google.com');
+    expect(url.searchParams.get('query')).toContain(store.address);
+  });
+
+  it('sin dirección ni centro comercial no inventa la tarjeta de ubicación', async () => {
+    server.use(
+      http.get('*/api/v1/stores/:id', () =>
+        HttpResponse.json({
+          ...store,
+          commercialCenter: null,
+          address: null,
+          city: null,
+          department: null,
+        }),
+      ),
+    );
+    await open();
+    expect(screen.queryByText('Ubicación')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Ver en el mapa/ })).not.toBeInTheDocument();
   });
 
   it('no inventa datos que la API no entrega', async () => {

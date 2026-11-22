@@ -247,7 +247,7 @@ describe('Registro: resultado', () => {
     await fill(user);
     await submit(user);
     await waitFor(() => expect(location(router)).toBe('/'));
-    expect(await screen.findByRole('link', { name: 'Mi cuenta' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Mi cuenta' })).toBeInTheDocument();
   });
 
   it('envía los datos con el consentimiento y sin rol', async () => {
@@ -353,13 +353,14 @@ describe('Registro: resultado', () => {
     await open();
     await fill(user);
     await submit(user);
-    await user.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+    await user.click(await screen.findByRole('button', { name: 'Mi cuenta' }));
+    await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
     await user.click(
       await within(screen.getByRole('banner')).findByRole('link', { name: 'Ingresar' }),
     );
     await user.type(await screen.findByLabelText('Correo electrónico'), 'laura@ejemplo.com');
     await user.type(screen.getByLabelText('Contraseña'), NEW_PASSWORD);
     await user.click(screen.getByRole('button', { name: /^Ingresar$/ }));
-    expect(await screen.findByRole('link', { name: 'Mi cuenta' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Mi cuenta' })).toBeInTheDocument();
   });
 });

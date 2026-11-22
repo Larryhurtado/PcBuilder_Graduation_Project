@@ -32,7 +32,6 @@ export default function SearchBar({
     <div className="flex flex-col gap-space-sm rounded-2xl bg-surface-container p-space-sm lg:flex-row lg:items-center">
       {/* key: al cambiar la búsqueda desde la URL (barra superior, enlaces) el campo se reinicia */}
       <SearchField
-        key={q ?? ''}
         initial={q ?? ''}
         label="Buscar en el catálogo"
         placeholder="Buscar CPU, GPU, marca o modelo"

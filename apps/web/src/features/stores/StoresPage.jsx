@@ -7,7 +7,6 @@ import ErrorNotice from '../../shared/ui/ErrorNotice.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
 import SearchField from '../../shared/ui/SearchField.jsx';
 import StoreCard, { StoreCardSkeleton } from '../../shared/ui/StoreCard.jsx';
-import ComingSoonButton from '../../shared/ui/ComingSoonButton.jsx';
 import { useStores } from './queries.js';
 import { MIN_SEARCH_LENGTH, STORE_SORTS, useStoreFilters } from './useStoreFilters.js';
 
@@ -82,15 +81,30 @@ export default function StoresPage() {
     return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b, 'es'));
   }, [all.data]);
 
+  // Los centros comerciales salen de las tiendas verificadas: no hay una lista aparte que mantener
+  const centers = useMemo(() => {
+    const counts = new Map();
+    for (const store of all.data?.items ?? []) {
+      if (store.commercialCenter) {
+        counts.set(store.commercialCenter, (counts.get(store.commercialCenter) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b, 'es'));
+  }, [all.data]);
+
+  // La API aún no filtra por centro comercial: se filtra aquí sobre las tiendas ya traídas
   const stores = useMemo(
-    () => [...(list.data?.items ?? [])].sort(sorters[filters.sort]),
-    [list.data, filters.sort],
+    () =>
+      (list.data?.items ?? [])
+        .filter((store) => !filters.center || store.commercialCenter === filters.center)
+        .sort(sorters[filters.sort]),
+    [list.data, filters.center, filters.sort],
   );
 
   const total = all.data?.items.length;
   const offersTotal = all.data?.items.reduce((sum, store) => sum + store.offersCount, 0);
   const capped = total === LIMIT;
-  const hasFilters = Boolean(filters.q || filters.city);
+  const hasFilters = Boolean(filters.q || filters.city || filters.center);
   const refreshing = list.isPlaceholderData;
 
   const cityChip = (value, label, count) => (
@@ -173,21 +187,28 @@ export default function StoresPage() {
       <div className="space-y-space-sm rounded-2xl bg-surface-container p-space-sm">
         <div className="flex flex-col gap-space-sm lg:flex-row lg:items-center">
           <SearchField
-            key={filters.q ?? ''}
             initial={filters.q ?? ''}
             label="Buscar tienda"
             placeholder="Buscar tienda por nombre o ciudad"
             onSearch={handleSearch}
           />
           <label className="flex items-center gap-2 text-label-md text-on-surface-variant">
-            <span className="sr-only">Centro comercial (próximamente)</span>
+            <span className="sr-only">Centro comercial</span>
             <select
-              disabled
-              aria-label="Centro comercial (próximamente)"
-              title="Próximamente"
-              className="h-12 w-full cursor-not-allowed rounded-xl border border-outline-variant bg-surface px-3 text-body-sm text-outline opacity-70 lg:w-64"
+              value={filters.center ?? ''}
+              onChange={(event) => update({ centro: event.target.value })}
+              aria-label="Centro comercial"
+              className="h-12 w-full rounded-xl border border-outline-variant bg-surface px-3 text-body-sm text-on-surface focus:border-primary-container focus:outline-none focus:ring-3 focus:ring-primary-container/25 lg:w-64"
             >
-              <option>Centros comerciales · Próximamente</option>
+              <option value="">Todos los centros comerciales</option>
+              {centers.map(([name, count]) => (
+                <option key={name} value={name}>
+                  {name} ({count})
+                </option>
+              ))}
+              {filters.center && !centers.some(([name]) => name === filters.center) && (
+                <option value={filters.center}>{filters.center}</option>
+              )}
             </select>
           </label>
           <label className="flex items-center gap-2 text-label-md text-on-surface-variant">
@@ -283,11 +304,13 @@ export default function StoresPage() {
             </p>
           </div>
         </div>
-        <ComingSoonButton
-          icon="fact_check"
-          label="Criterios de verificación"
-          className="h-14 shrink-0 border border-outline-variant px-4 text-on-surface"
-        />
+        <Link
+          to="/vender"
+          className="flex h-14 shrink-0 items-center justify-center gap-2 rounded-xl border border-outline-variant px-4 text-label-md text-on-surface transition-colors hover:bg-surface-variant motion-reduce:transition-none"
+        >
+          <Icon name="fact_check" className="text-[18px]" />
+          Criterios de verificación
+        </Link>
       </section>
     </Container>
   );

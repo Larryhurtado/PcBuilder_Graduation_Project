@@ -162,6 +162,25 @@ describe('Mi cuenta: cambiar la contraseña', () => {
     await user.click(screen.getByRole('button', { name: /Actualizar contraseña/ }));
   };
 
+  it('cada campo tiene un ojo para ver lo que se escribe', async () => {
+    const user = userEvent.setup();
+    await open();
+    for (const [field, toggle] of [
+      ['Contraseña actual', 'contraseña actual'],
+      ['Nueva contraseña', 'contraseña nueva'],
+      ['Confirmar nueva contraseña', 'confirmación de la contraseña nueva'],
+    ]) {
+      const input = screen.getByLabelText(field);
+      await user.type(input, 'Secreta12345');
+      expect(input).toHaveAttribute('type', 'password');
+      await user.click(screen.getByRole('button', { name: `Mostrar ${toggle}` }));
+      expect(input).toHaveAttribute('type', 'text');
+      expect(input).toHaveValue('Secreta12345');
+      await user.click(screen.getByRole('button', { name: `Ocultar ${toggle}` }));
+      expect(input).toHaveAttribute('type', 'password');
+    }
+  });
+
   it('cambia la contraseña y limpia el formulario', async () => {
     const user = userEvent.setup();
     await open();
