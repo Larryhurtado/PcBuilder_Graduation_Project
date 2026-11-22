@@ -99,3 +99,11 @@ export function buildApproveStoreSql(quotedEmail) {
       JOIN verification.requests r ON r.store_id = s.id AND r.status = 'approved'
      WHERE s.owner_user_id = ${owner};`;
 }
+
+/** Líneas no vacías de la salida de psql. En Windows psql termina cada línea con \r\n. */
+export function splitLines(text) {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}

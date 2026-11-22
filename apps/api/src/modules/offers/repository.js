@@ -33,6 +33,93 @@ function addCursor(where, sort, cursor) {
     );
 }
 
+/** Atributo de "formato" de cada categoría (placa, RAM, fuente, caja, almacenamiento). */
+const FORM_FACTOR_COLUMN = {
+  motherboard: 'board_form_factor',
+  ram: 'ram_form_factor',
+  psu: 'psu_form_factor',
+  case: 'case_form_factor',
+  storage: 'storage_form_factor',
+};
+
+/** [parámetro, categoría, columna, operador]: rangos. Un dato desconocido (NULL) no oculta la pieza. */
+const RANGE_FILTERS = [
+  ['minCores', 'cpu', 'cpu_cores', '>='],
+  ['minThreads', 'cpu', 'cpu_threads', '>='],
+  ['minBaseClockGhz', 'cpu', 'cpu_base_clock_ghz', '>='],
+  ['minBoostClockGhz', 'cpu', 'cpu_boost_clock_ghz', '>='],
+  ['maxTdpW', 'cpu', 'cpu_tdp_w', '<='],
+  ['maxTdpW', 'gpu', 'gpu_tdp_w', '<='],
+  ['minRamSlots', 'motherboard', 'board_ram_slots', '>='],
+  ['minRamMaxGb', 'motherboard', 'board_ram_max_gb', '>='],
+  ['minM2Slots', 'motherboard', 'board_m2_slots', '>='],
+  ['minCapacityGb', 'ram', 'ram_capacity_gb', '>='],
+  ['minCapacityGb', 'storage', 'storage_capacity_gb', '>='],
+  ['minSpeedMhz', 'ram', 'ram_speed_mhz', '>='],
+  ['maxCasLatency', 'ram', 'ram_cas_latency', '<='],
+  ['minMemoryGb', 'gpu', 'gpu_memory_gb', '>='],
+  ['maxSlotWidth', 'gpu', 'gpu_slot_width', '<='],
+];
+
+/** [parámetro, categoría, columna]: listas de texto (sin distinguir mayúsculas, espacios ni guiones). */
+const TEXT_LIST_FILTERS = [
+  ['chipset', 'motherboard', 'board_chipset'],
+  ['interface', 'gpu', 'gpu_interface'],
+  ['interface', 'storage', 'storage_interface'],
+  ['efficiencyRating', 'psu', 'psu_efficiency_rating'],
+  ['modular', 'psu', 'psu_modular'],
+  ['storageType', 'storage', 'storage_type'],
+];
+
+/** [parámetro, categoría, columna]: listas de enteros. */
+const INT_LIST_FILTERS = [
+  ['modulesQty', 'ram', 'ram_modules_qty'],
+  ['radiatorMm', 'cooler', 'cooler_radiator_mm'],
+];
+
+/** [parámetro, categoría, columna]: sí/no. */
+const FLAG_FILTERS = [
+  ['hasIntegratedGraphics', 'cpu', 'cpu_has_integrated_graphics'],
+  ['waterCooled', 'cooler', 'cooler_water_cooled'],
+];
+
+/**
+ * Filtros de los atributos técnicos de GET /offers (se suman a los de compatibilidad).
+ * Cada uno solo aplica a su categoría y un dato desconocido (NULL) deja pasar la pieza.
+ */
+function addSpecFilters(where, category, f, A) {
+  for (const [param, cat, column, op] of RANGE_FILTERS) {
+    if (category === cat && f[param] !== undefined) {
+      where.add(`(${A}.${column} IS NULL OR ${A}.${column} ${op} ?)`, f[param]);
+    }
+  }
+  for (const [param, cat, column] of TEXT_LIST_FILTERS) {
+    if (category === cat && f[param]?.length) {
+      where.add(
+        `(${A}.${column} IS NULL OR ${normSql(`${A}.${column}`)} = ANY(?::text[]))`,
+        f[param].map(normValue),
+      );
+    }
+  }
+  for (const [param, cat, column] of INT_LIST_FILTERS) {
+    if (category === cat && f[param]?.length) {
+      where.add(`(${A}.${column} IS NULL OR ${A}.${column} = ANY(?::int[]))`, f[param]);
+    }
+  }
+  for (const [param, cat, column] of FLAG_FILTERS) {
+    if (category === cat && f[param] !== undefined) {
+      where.add(`(${A}.${column} IS NULL OR ${A}.${column} = ?::boolean)`, f[param]);
+    }
+  }
+  // Tipos de memoria que admite la CPU: basta con que admita alguno de los pedidos
+  if (category === 'cpu' && f.memoryTypes?.length) {
+    where.add(
+      `(${A}.cpu_memory_types IS NULL OR EXISTS (SELECT 1 FROM unnest(${A}.cpu_memory_types) m WHERE ${normSql('m')} = ANY(?::text[])))`,
+      f.memoryTypes.map(normValue),
+    );
+  }
+}
+
 /**
  * Filtros técnicos, solo para la categoría a la que aplican. Un dato desconocido (NULL) deja
  * pasar la pieza: se mostrará como "no verificable" en vez de ocultarse.
@@ -47,9 +134,12 @@ function addTechnicalFilters(where, category, f) {
   if ((category === 'motherboard' || category === 'ram') && f.ram_type) {
     where.add(`${normSql(`${A}.ram_type`)} = ANY(?::text[])`, norms(f.ram_type));
   }
-  if (category === 'motherboard' && f.form_factor) {
-    where.add(`${normSql(`${A}.board_form_factor`)} = ANY(?::text[])`, norms(f.form_factor));
+  // `form_factor` se aplica al formato propio de la categoría (placa, RAM, fuente, caja, almacenamiento)
+  if (f.form_factor?.length && FORM_FACTOR_COLUMN[category]) {
+    const column = `${A}.${FORM_FACTOR_COLUMN[category]}`;
+    where.add(`(${column} IS NULL OR ${normSql(column)} = ANY(?::text[]))`, norms(f.form_factor));
   }
+  addSpecFilters(where, category, f, A);
   if (category === 'cooler') {
     if (f.cooler_socket) {
       where.add(
