@@ -208,3 +208,45 @@ describe('Ficha: ampliar la foto', () => {
     expect(within(viewer()).queryByRole('list')).toBeNull();
   });
 });
+
+describe('Ficha: notas del vendedor', () => {
+  const withNote = (offer, text) => {
+    const before = offer.description;
+    offer.description = text;
+    restore.push(() => {
+      if (before === undefined) delete offer.description;
+      else offer.description = before;
+    });
+  };
+
+  it('muestra las notas de la oferta elegida y cambian al elegir otra tienda', async () => {
+    withNote(cheap, 'Caja sellada\nIncluye cooler');
+    withNote(dear, 'Garantía directa con la tienda');
+    const { user } = await open();
+    const notes = await screen.findByRole('region', { name: 'Notas del vendedor' });
+    expect(within(notes).getByText(`Notas de ${cheap.store.name}`)).toBeInTheDocument();
+    expect(notes).toHaveTextContent('Caja sellada');
+    expect(notes).toHaveTextContent('Incluye cooler');
+    await user.click(screen.getByRole('button', { name: `Ver las fotos de ${dear.store.name}` }));
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: 'Notas del vendedor' })).toHaveTextContent(
+        'Garantía directa con la tienda',
+      ),
+    );
+  });
+
+  it('una oferta sin notas no deja ningún bloque vacío', async () => {
+    withNote(cheap, 'Solo la barata tiene notas');
+    const { user } = await open();
+    await screen.findByRole('region', { name: 'Notas del vendedor' });
+    await user.click(screen.getByRole('button', { name: `Ver las fotos de ${dear.store.name}` }));
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Notas del vendedor' })).toBeNull(),
+    );
+  });
+
+  it('sin notas en ninguna oferta no aparece la sección', async () => {
+    await open();
+    expect(screen.queryByRole('region', { name: 'Notas del vendedor' })).toBeNull();
+  });
+});
