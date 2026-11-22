@@ -5,7 +5,7 @@ import OfferCard, { OfferCardSkeleton } from '../../shared/ui/OfferCard.jsx';
 import { alternativeCriterion, ALTERNATIVES_LIMIT } from './alternatives.js';
 import { useAlternatives } from './queries.js';
 
-const grid = 'grid grid-cols-1 gap-space-lg sm:grid-cols-2 lg:grid-cols-4';
+const grid = 'grid grid-cols-1 gap-space-md md:grid-cols-2';
 
 /**
  * Alternativas directas: otras piezas de la categoría que comparten el dato clave de la que se está
@@ -48,10 +48,8 @@ export default function Alternatives({ component }) {
       {data?.length > 0 && (
         <ul className={grid}>
           {data.map((offer) => (
-            <li key={offer.offerId} className="flex list-none">
-              <div className="flex w-full flex-col [&>article]:flex-1">
-                <OfferCard offer={offer} />
-              </div>
+            <li key={offer.offerId} className="list-none">
+              <OfferCard offer={offer} />
             </li>
           ))}
         </ul>

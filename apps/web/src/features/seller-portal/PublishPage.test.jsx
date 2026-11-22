@@ -223,6 +223,9 @@ describe('Publicar: paso 3, fotos', () => {
     const { user } = await open();
     await toPhotos(user);
     expect(screen.getByText('0 de 5 fotos cargadas')).toBeInTheDocument();
+    expect(
+      screen.getByText(/fotos cuadradas, con fondo blanco y de al menos 800/),
+    ).toBeInTheDocument();
     await user.upload(screen.getByLabelText('Seleccionar fotos'), [png('uno.png'), png('dos.png')]);
     expect(await screen.findByText('2 de 5 fotos cargadas')).toBeInTheDocument();
     const list = within(screen.getByRole('list', { name: 'Fotos listas para publicar' }));
