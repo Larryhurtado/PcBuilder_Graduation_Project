@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ApiError } from '../../shared/api/client.js';
-import { getComponent, getComponentOffers } from './api.js';
+import { alternativeFilters, pickAlternatives } from './alternatives.js';
+import { getAlternativeOffers, getComponent, getComponentOffers } from './api.js';
 
 /** Un producto inexistente (404) no se reintenta: el resultado no va a cambiar. */
 const retryUnlessNotFound = (count, error) =>
@@ -18,5 +19,20 @@ export function useComponentOffers(id) {
   return useQuery({
     queryKey: ['offers', 'component', id],
     queryFn: ({ signal }) => getComponentOffers({ id, signal }),
+  });
+}
+
+/** Alternativas directas de un componente ya cargado (ver alternatives.js). */
+export function useAlternatives(component) {
+  return useQuery({
+    queryKey: ['offers', 'alternatives', component?.id],
+    queryFn: ({ signal }) =>
+      getAlternativeOffers({
+        category: component.category,
+        filters: alternativeFilters(component),
+        signal,
+      }),
+    select: (data) => pickAlternatives(data.items, component.id),
+    enabled: Boolean(component),
   });
 }

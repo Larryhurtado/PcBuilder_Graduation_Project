@@ -1,4 +1,3 @@
-import ComingSoonButton from '../../shared/ui/ComingSoonButton.jsx';
 import { formatCOPAmount } from '../../shared/lib/format.js';
 import Icon from '../../shared/ui/Icon.jsx';
 import WhatsAppLink from '../../shared/ui/WhatsAppLink.jsx';
@@ -13,7 +12,7 @@ const statusView = {
 
 /**
  * "Tu armado": resumen lateral con el estado de cada pieza, WhatsApp por pieza, total y acciones.
- * @param {{ analysis: ReturnType<typeof import('./analysis.js').analyzeBuild>, parts: Record<string, any>, onPick: (category: string) => void, onSave: () => void, onShare: () => void, sharing?: boolean }} props
+ * @param {{ analysis: ReturnType<typeof import('./analysis.js').analyzeBuild>, parts: Record<string, any>, onPick: (category: string) => void, onSave: () => void, onShare: () => void, onPrint: () => void, sharing?: boolean }} props
  */
 export default function BuildSidebar({
   analysis,
@@ -21,6 +20,7 @@ export default function BuildSidebar({
   onPick,
   onSave,
   onShare,
+  onPrint,
   sharing = false,
 }) {
   const { count, total, failures, bySlot } = analysis;
@@ -147,11 +147,20 @@ export default function BuildSidebar({
         </div>
 
         <div className="space-y-space-xs pt-space-xs">
-          <ComingSoonButton
-            icon="download"
-            label="Descargar cotización (PDF / Imprimir)"
-            className="h-14 w-full bg-primary-container font-semibold text-on-primary-container"
-          />
+          <button
+            type="button"
+            onClick={onPrint}
+            disabled={count === 0}
+            title={
+              count === 0
+                ? 'Agrega al menos una pieza para descargar la cotización'
+                : 'En el diálogo de impresión puedes imprimir o guardar como PDF'
+            }
+            className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary-container text-label-md font-semibold text-on-primary-container transition-colors hover:bg-primary-container/90 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-primary-container"
+          >
+            <Icon name="download" className="text-[18px]" />
+            Descargar cotización (PDF / Imprimir)
+          </button>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"

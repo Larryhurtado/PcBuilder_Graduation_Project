@@ -1,17 +1,17 @@
 import Icon from '../../shared/ui/Icon.jsx';
 
 /**
- * Compartir la ficha: llega más adelante, así que por ahora se ve deshabilitado.
- * @param {{ name: string, className?: string }} props nombre de la pieza, para el nombre accesible
+ * Compartir la ficha: el padre copia el enlace y avisa del resultado.
+ * @param {{ name: string, onShare: () => void, className?: string }} props nombre de la pieza, para el nombre accesible
  */
-export function ShareButton({ name, className = '' }) {
+export function ShareButton({ name, onShare, className = '' }) {
   return (
     <button
       type="button"
-      disabled
-      aria-label={`Compartir ${name} (próximamente)`}
-      title="Compartir: próximamente"
-      className={`flex h-11 w-11 shrink-0 cursor-not-allowed items-center justify-center rounded-xl text-outline opacity-60 ${className}`}
+      onClick={onShare}
+      aria-label={`Compartir ${name}`}
+      title="Copiar el enlace de este producto"
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-outline transition-colors hover:bg-surface-variant hover:text-on-surface motion-reduce:transition-none ${className}`}
     >
       <Icon name="share" className="text-[20px]" />
     </button>

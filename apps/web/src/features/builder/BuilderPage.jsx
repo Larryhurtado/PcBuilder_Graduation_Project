@@ -3,6 +3,8 @@ import { useLocation } from 'react-router';
 import { ApiError, getErrorMessage } from '../../shared/api/client.js';
 import { PLATFORM_NAME } from '../../shared/config.js';
 import { copyText } from '../../shared/lib/clipboard.js';
+import { printPage } from '../../shared/lib/print.js';
+import PrintOnly from '../../shared/ui/PrintOnly.jsx';
 import { formatCOPAmount } from '../../shared/lib/format.js';
 import Container from '../../shared/ui/Container.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
@@ -11,6 +13,7 @@ import { analyzeBuild } from './analysis.js';
 import BuildSidebar from './BuildSidebar.jsx';
 import PartPicker from './PartPicker.jsx';
 import QuoteModal from './QuoteModal.jsx';
+import QuoteSheet from './QuoteSheet.jsx';
 import RuleAlerts from './RuleAlerts.jsx';
 import SaveBuildDialog from './SaveBuildDialog.jsx';
 import SlotCard from './SlotCard.jsx';
@@ -260,6 +263,7 @@ export default function BuilderPage() {
             onPick={setPickerCategory}
             onSave={() => setSaveOpen(true)}
             onShare={share}
+            onPrint={printPage}
             sharing={sharing}
           />
         </div>
@@ -284,6 +288,11 @@ export default function BuilderPage() {
           tone={shareNotice.tone}
           onClose={() => setShareNotice(null)}
         />
+      )}
+      {analysis.count > 0 && (
+        <PrintOnly>
+          <QuoteSheet parts={parts} analysis={analysis} />
+        </PrintOnly>
       )}
       <QuoteModal
         open={quoteOpen}

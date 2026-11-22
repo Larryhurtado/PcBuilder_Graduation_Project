@@ -65,13 +65,6 @@ describe('Ficha: contenido', () => {
       screen.queryByRole('button', { name: /Verificar compatibilidad con mi PC/ }),
     ).not.toBeInTheDocument();
   });
-
-  it('compartir y alternativas están deshabilitados como "Próximamente"', async () => {
-    await open(ryzen);
-    expect(screen.getByRole('button', { name: /Compartir .* \(próximamente\)/ })).toBeDisabled();
-    const alt = within(screen.getByRole('region', { name: 'Alternativas directas' }));
-    expect(alt.getByText('Próximamente')).toBeInTheDocument();
-  });
 });
 
 describe('Ficha: ofertas', () => {
@@ -250,6 +243,91 @@ describe('Ficha: visitas', () => {
     await open(ryzen);
     await screen.findByRole('heading', { name: /Ofertas verificadas/ });
     expect(navigator.sendBeacon).not.toHaveBeenCalled();
+  });
+});
+
+describe('Ficha: compartir', () => {
+  it('copia el enlace de la ficha y lo avisa', async () => {
+    const user = userEvent.setup();
+    await open(ryzen);
+    await user.click(screen.getByRole('button', { name: `Compartir ${ryzen.displayName}` }));
+    expect(await screen.findByText('Enlace del producto copiado.')).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe(
+      `${window.location.origin}/producto/${ryzen.id}`,
+    );
+    // el aviso de compartir no ofrece ir al armador
+    expect(screen.queryByRole('link', { name: 'Ver armador' })).not.toBeInTheDocument();
+  });
+
+  it('si el navegador no deja copiar lo dice', async () => {
+    const user = userEvent.setup();
+    await open(ryzen);
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denegado'));
+    await user.click(screen.getByRole('button', { name: `Compartir ${ryzen.displayName}` }));
+    expect(await screen.findByText(/No se pudo copiar el enlace/)).toBeInTheDocument();
+  });
+});
+
+describe('Ficha: alternativas', () => {
+  const alternatives = () => within(screen.getByRole('region', { name: 'Alternativas directas' }));
+  const emptyAlternatives = (extra) =>
+    http.get('*/api/v1/offers', ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      if (params.get('componentId')) return undefined; // las ofertas de la ficha, como siempre
+      return extra();
+    });
+
+  it('un CPU muestra otros CPU del mismo socket, sin repetirse a sí mismo', async () => {
+    await open(ryzen);
+    const section = alternatives();
+    expect(section.getByText(/mismo socket \(AM5\)/)).toBeInTheDocument();
+    expect(
+      await section.findByRole('heading', { name: 'AMD Ryzen 7 7800X3D' }),
+    ).toBeInTheDocument();
+    expect(section.queryByRole('heading', { name: ryzen.displayName })).not.toBeInTheDocument();
+    // Intel (LGA 1700) y Ryzen 5 5600 (AM4) tienen otro socket
+    expect(section.queryByRole('heading', { name: /12400F|5600/ })).not.toBeInTheDocument();
+  });
+
+  it('cada alternativa lleva a su ficha', async () => {
+    await open(ryzen);
+    const link = await alternatives().findByRole('link', { name: 'AMD Ryzen 7 7800X3D' });
+    const alt = findOffer('AMD Ryzen 7 7800X3D').component;
+    expect(link).toHaveAttribute('href', `/producto/${alt.id}`);
+  });
+
+  it('una RAM muestra memorias del mismo tipo', async () => {
+    await open(findOffer('Trident Z5').component);
+    const section = alternatives();
+    expect(section.getByText(/Memorias del mismo tipo \(DDR5\)/)).toBeInTheDocument();
+    expect(await section.findByRole('heading', { name: /Vengeance/ })).toBeInTheDocument();
+    expect(section.queryByRole('heading', { name: /Kingston/ })).not.toBeInTheDocument();
+  });
+
+  it('una categoría sin dato clave muestra otras piezas de la categoría', async () => {
+    const gpu = findOffer('RTX 4060 Ti').component;
+    await open(gpu);
+    const section = alternatives();
+    expect(section.getByText(/Otras piezas de esta categoría/)).toBeInTheDocument();
+    expect(await section.findAllByRole('heading', { level: 3 })).not.toHaveLength(0);
+    expect(section.queryByRole('heading', { name: gpu.displayName })).not.toBeInTheDocument();
+  });
+
+  it('sin otras piezas equivalentes lo dice', async () => {
+    server.use(emptyAlternatives(() => HttpResponse.json({ items: [], nextCursor: null })));
+    await open(ryzen);
+    expect(
+      await alternatives().findByText(/Todavía no hay otras piezas equivalentes/),
+    ).toBeInTheDocument();
+  });
+
+  it('si fallan las alternativas muestra el error con reintento sin tumbar la ficha', async () => {
+    server.use(emptyAlternatives(() => HttpResponse.error()));
+    await open(ryzen);
+    expect(
+      await alternatives().findByRole('button', { name: 'Reintentar' }, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: ryzen.displayName })).toBeInTheDocument();
   });
 });
 

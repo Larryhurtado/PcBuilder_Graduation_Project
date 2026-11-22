@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError, getErrorMessage } from '../../shared/api/client.js';
 import { trackOfferEvent } from '../../shared/api/events.js';
+import { copyText } from '../../shared/lib/clipboard.js';
 import { PLATFORM_NAME } from '../../shared/config.js';
 import { formatCOP } from '../../shared/lib/format.js';
 import { categoryLabels, keyMetrics, specLine } from '../../shared/lib/specs.js';
@@ -14,6 +15,7 @@ import Toast from '../../shared/ui/Toast.jsx';
 import { useBuildStore } from '../builder/store.js';
 import { ShareButton } from '../catalog/OfferActions.jsx';
 import FavoriteButton from '../favorites/FavoriteButton.jsx';
+import Alternatives from './Alternatives.jsx';
 import CompatBanner from './CompatBanner.jsx';
 import ProductOffers from './ProductOffers.jsx';
 import { useComponent, useComponentOffers } from './queries.js';
@@ -74,30 +76,6 @@ function PageSkeleton() {
   );
 }
 
-function Alternatives() {
-  return (
-    <section
-      aria-labelledby="alternatives-title"
-      className="flex flex-wrap items-center justify-between gap-space-sm rounded-2xl bg-surface-container p-space-md"
-    >
-      <div className="flex items-start gap-space-sm">
-        <Icon name="compare_arrows" className="mt-0.5 text-[24px] text-outline" />
-        <div>
-          <h2 id="alternatives-title" className="text-headline-sm text-on-surface">
-            Alternativas directas
-          </h2>
-          <p className="text-body-sm text-on-surface-variant">
-            Pronto podrás comparar piezas equivalentes con ofertas en Colombia.
-          </p>
-        </div>
-      </div>
-      <span className="rounded-full bg-surface px-3 py-1 text-label-sm text-on-surface-variant">
-        Próximamente
-      </span>
-    </section>
-  );
-}
-
 /** Ficha del producto (/producto/:id): especificaciones, compatibilidad con tu armado y ofertas. */
 export default function ProductPage() {
   const { id } = useParams();
@@ -146,10 +124,24 @@ export default function ProductPage() {
         message: previous
           ? `${offer.component.displayName} reemplazó a ${previous.component.displayName} en tu armado.`
           : `${offer.component.displayName} se agregó a tu armado.`,
+        showBuilder: true,
       });
     },
     [parts, setPart],
   );
+
+  /** Copia el enlace público de la ficha. */
+  const handleShare = useCallback(async () => {
+    const copied = await copyText(`${window.location.origin}/producto/${id}`);
+    setToast(
+      copied
+        ? { message: 'Enlace del producto copiado.' }
+        : {
+            tone: 'error',
+            message: 'No se pudo copiar el enlace. Cópialo desde la barra del navegador.',
+          },
+    );
+  }, [id]);
 
   if (componentQuery.isPending) {
     return (
@@ -197,7 +189,7 @@ export default function ProductPage() {
       <div className="flex flex-wrap items-center justify-between gap-space-sm">
         <Breadcrumb component={component} />
         <div className="flex gap-space-xs">
-          <ShareButton name={component.displayName} />
+          <ShareButton name={component.displayName} onShare={handleShare} />
           <FavoriteButton
             component={{ ...component, minPriceCop: best?.priceCop, offersCount: offers.length }}
           />
@@ -335,16 +327,18 @@ export default function ProductPage() {
         {offers.length > 0 && <ProductOffers offers={offers} parts={parts} onAdd={handleAdd} />}
       </section>
 
-      <Alternatives />
+      <Alternatives component={component} />
 
       {toast && (
-        <Toast message={toast.message} onClose={closeToast}>
-          <Link
-            to="/armador"
-            className="flex min-h-11 shrink-0 items-center rounded-lg px-3 text-label-sm text-primary transition-colors hover:bg-surface"
-          >
-            Ver armador
-          </Link>
+        <Toast message={toast.message} tone={toast.tone} onClose={closeToast}>
+          {toast.showBuilder && (
+            <Link
+              to="/armador"
+              className="flex min-h-11 shrink-0 items-center rounded-lg px-3 text-label-sm text-primary transition-colors hover:bg-surface"
+            >
+              Ver armador
+            </Link>
+          )}
         </Toast>
       )}
     </Container>
