@@ -22,12 +22,91 @@ const number = (params, key) => {
   return value === null || value === '' ? undefined : Number(value);
 };
 
+// Filtros por atributos técnicos: la misma tabla que usa la API (repository.js). Cada fila dice qué
+// parámetro de la consulta se compara con qué campo de `specs`, y solo aplica a su categoría. Un
+// dato desconocido (null) deja pasar la pieza.
+
+/** [parámetro, categoría, campo de specs, operador] */
+const RANGE_FILTERS = [
+  ['minCores', 'cpu', 'cores', '>='],
+  ['minThreads', 'cpu', 'threads', '>='],
+  ['minBaseClockGhz', 'cpu', 'baseClockGhz', '>='],
+  ['minBoostClockGhz', 'cpu', 'boostClockGhz', '>='],
+  ['maxTdpW', 'cpu', 'tdpW', '<='],
+  ['maxTdpW', 'gpu', 'tdpW', '<='],
+  ['minRamSlots', 'motherboard', 'ramSlots', '>='],
+  ['minRamMaxGb', 'motherboard', 'ramMaxGb', '>='],
+  ['minM2Slots', 'motherboard', 'm2Slots', '>='],
+  ['minCapacityGb', 'ram', 'capacityGb', '>='],
+  ['minCapacityGb', 'storage', 'capacityGb', '>='],
+  ['minSpeedMhz', 'ram', 'speedMhz', '>='],
+  ['maxCasLatency', 'ram', 'casLatency', '<='],
+  ['minMemoryGb', 'gpu', 'memoryGb', '>='],
+  ['maxSlotWidth', 'gpu', 'slotWidth', '<='],
+];
+
+/** [parámetro, categoría, campo de specs]: listas de texto (sin distinguir mayúsculas ni símbolos). */
+const TEXT_LIST_FILTERS = [
+  ['chipset', 'motherboard', 'chipset'],
+  ['interface', 'gpu', 'interface'],
+  ['interface', 'storage', 'interface'],
+  ['efficiencyRating', 'psu', 'efficiencyRating'],
+  ['modular', 'psu', 'modular'],
+  ['storageType', 'storage', 'storageType'],
+  ['form_factor', 'motherboard', 'formFactor'],
+  ['form_factor', 'ram', 'formFactor'],
+  ['form_factor', 'psu', 'formFactor'],
+  ['form_factor', 'case', 'formFactor'],
+  ['form_factor', 'storage', 'formFactor'],
+];
+
+/** [parámetro, categoría, campo de specs]: listas de enteros. */
+const INT_LIST_FILTERS = [
+  ['modulesQty', 'ram', 'modulesQty'],
+  ['radiatorMm', 'cooler', 'radiatorMm'],
+];
+
+/** [parámetro, categoría, campo de specs]: sí/no. */
+const FLAG_FILTERS = [
+  ['hasIntegratedGraphics', 'cpu', 'hasIntegratedGraphics'],
+  ['waterCooled', 'cooler', 'waterCooled'],
+];
+
+function matchesSpecFilters(specs, category, params) {
+  const unknown = (value) => value === null || value === undefined;
+  for (const [param, cat, field, op] of RANGE_FILTERS) {
+    const wanted = number(params, param);
+    if (category !== cat || wanted === undefined || unknown(specs[field])) continue;
+    if (op === '>=' ? specs[field] < wanted : specs[field] > wanted) return false;
+  }
+  for (const [param, cat, field] of TEXT_LIST_FILTERS) {
+    const wanted = listParam(params, param).map(norm);
+    if (category !== cat || wanted.length === 0 || unknown(specs[field])) continue;
+    if (!wanted.includes(norm(specs[field]))) return false;
+  }
+  for (const [param, cat, field] of INT_LIST_FILTERS) {
+    const wanted = listParam(params, param).map(Number);
+    if (category !== cat || wanted.length === 0 || unknown(specs[field])) continue;
+    if (!wanted.includes(specs[field])) return false;
+  }
+  for (const [param, cat, field] of FLAG_FILTERS) {
+    const wanted = params.get(param);
+    if (category !== cat || wanted === null || unknown(specs[field])) continue;
+    if (specs[field] !== (wanted === 'true')) return false;
+  }
+  // Tipos de memoria que admite la CPU: basta con que admita alguno de los pedidos
+  const memoryTypes = listParam(params, 'memoryTypes').map(norm);
+  if (category === 'cpu' && memoryTypes.length && !unknown(specs.memoryTypes)) {
+    if (!specs.memoryTypes.map(norm).some((type) => memoryTypes.includes(type))) return false;
+  }
+  return true;
+}
+
 /** Filtros técnicos por categoría (los mismos que devuelve constraintsFor del motor). */
 function matchesTechnical(specs, category, params) {
   const anyOf = (value, wanted) => wanted.map(norm).includes(norm(value));
   const sockets = listParam(params, 'socket');
   const ramTypes = listParam(params, 'ram_type');
-  const formFactors = listParam(params, 'form_factor');
   const coolerSockets = listParam(params, 'cooler_socket');
   const maxHeight = number(params, 'max_height_mm');
   const maxLength = number(params, 'max_length_mm');
@@ -41,9 +120,6 @@ function matchesTechnical(specs, category, params) {
   }
   if ((category === 'motherboard' || category === 'ram') && ramTypes.length) {
     if (!anyOf(specs.ramType, ramTypes)) return false;
-  }
-  if (category === 'motherboard' && formFactors.length) {
-    if (!anyOf(specs.formFactor, formFactors)) return false;
   }
   if (category === 'cooler') {
     if (
@@ -70,7 +146,7 @@ function matchesTechnical(specs, category, params) {
       return false;
   }
   if (category === 'psu' && minWattage && specs.wattageW < minWattage) return false;
-  return true;
+  return matchesSpecFilters(specs, category, params);
 }
 
 const sorters = {

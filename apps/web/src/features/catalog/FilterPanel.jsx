@@ -25,6 +25,64 @@ function Section({ title, aside, children }) {
   );
 }
 
+/** Cuántas facetas se muestran abiertas de entrada; las demás se despliegan al tocarlas. */
+const OPEN_FACETS = 3;
+
+/**
+ * Un atributo técnico: su título (con cuántas opciones hay elegidas) y sus opciones como botones.
+ * Se pliega para que las categorías con muchos atributos no hagan el panel interminable; si tiene
+ * algo elegido, siempre se ve abierto.
+ */
+function FacetGroup({ facet, index, selected, isOn, onToggle }) {
+  const [open, setOpen] = useState(index < OPEN_FACETS || selected > 0);
+  // Si algo se elige (o llega elegido en la URL) el grupo se abre solo
+  const [wasSelected, setWasSelected] = useState(selected > 0);
+  if (selected > 0 !== wasSelected) {
+    setWasSelected(selected > 0);
+    if (selected > 0) setOpen(true);
+  }
+
+  return (
+    <details
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="group border-t border-outline-variant/40 pt-1"
+    >
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-label-md text-on-surface-variant marker:hidden [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-2">
+          {facet.label}
+          {selected > 0 && (
+            <span className="tnum rounded-full bg-primary-container px-1.5 text-[11px] text-on-primary-container">
+              {selected}
+            </span>
+          )}
+        </span>
+        <Icon
+          name="expand_more"
+          className="text-[20px] text-outline transition-transform group-open:rotate-180 motion-reduce:transition-none"
+        />
+      </summary>
+      <div
+        role="group"
+        aria-label={facet.label}
+        className="flex flex-wrap gap-space-xs pb-space-sm"
+      >
+        {facet.options.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={isOn(facet, value)}
+            onClick={() => onToggle(facet, value)}
+            className="tnum min-h-9 rounded-lg border border-outline-variant bg-surface px-3 text-code-metric text-on-surface-variant transition-colors hover:bg-surface-variant aria-pressed:border-transparent aria-pressed:bg-primary-container aria-pressed:text-on-primary-container"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 const digits = (value) => value.replace(/\D/g, '').slice(0, 12);
 const display = (value) => (value ? formatCOPAmount(Number(value)) : '');
 
@@ -263,23 +321,17 @@ export default function FilterPanel({ filters, update, clear, titleId }) {
             Esta categoría todavía no tiene atributos técnicos para filtrar.
           </p>
         )}
-        {facets.map((facet) => (
-          <div key={facet.key} role="group" aria-label={facet.label} className="space-y-space-xs">
-            <span className="block text-label-sm text-on-surface-variant">{facet.label}</span>
-            <div className="flex flex-wrap gap-space-xs">
-              {facet.options.map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={isOn(facet, value)}
-                  onClick={() => toggleFacet(facet, value)}
-                  className="tnum min-h-9 rounded-lg border border-outline-variant bg-surface px-3 text-code-metric text-on-surface-variant transition-colors hover:bg-surface-variant aria-pressed:border-transparent aria-pressed:bg-primary-container aria-pressed:text-on-primary-container"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
+        {facets.map((facet, index) => (
+          <FacetGroup
+            key={facet.key}
+            facet={facet}
+            index={index}
+            selected={
+              facet.multiple ? (filters[facet.key] ?? []).length : filters[facet.key] ? 1 : 0
+            }
+            isOn={isOn}
+            onToggle={toggleFacet}
+          />
         ))}
       </Section>
 

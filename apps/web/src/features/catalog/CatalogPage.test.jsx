@@ -279,6 +279,150 @@ describe('Catálogo: filtros', () => {
   });
 });
 
+describe('Catálogo: atributos técnicos', () => {
+  const facetGroup = (label) => screen.getByRole('group', { name: label });
+  const pick = async (user, group, option) =>
+    user.click(within(facetGroup(group)).getByRole('button', { name: option }));
+
+  it('núcleos: "8 o más" deja solo los procesadores que lo cumplen y lo guarda en la URL', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp('/catalogo?category=cpu');
+    await waitFor(() => expect(names()).toHaveLength(5));
+    await pick(user, 'Núcleos', '8 o más');
+    await waitFor(() => expect(names()).toEqual(['AMD Ryzen 7 7800X3D']));
+    expect(search(router).get('minCores')).toBe('8');
+    expect(
+      screen.getByRole('button', { name: 'Quitar filtro: Núcleos: 8 o más' }),
+    ).toBeInTheDocument();
+  });
+
+  it('un máximo funciona al revés: "Hasta 65 W" deja fuera al de 120 W', async () => {
+    const user = userEvent.setup();
+    renderApp('/catalogo?category=cpu');
+    await waitFor(() => expect(names()).toHaveLength(5));
+    await pick(user, 'TDP', 'Hasta 65 W');
+    await waitFor(() => expect(names()).toHaveLength(4));
+    expect(names()).not.toContain('AMD Ryzen 7 7800X3D');
+  });
+
+  it('una lista admite varias opciones: memoria DDR4 incluye a los que admiten DDR4 y DDR5', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp('/catalogo?category=cpu');
+    await waitFor(() => expect(names()).toHaveLength(5));
+    // Las pestañas plegadas se abren al tocarlas
+    await user.click(screen.getByText('Memoria compatible', { selector: 'summary span' }));
+    await pick(user, 'Memoria compatible', 'DDR4');
+    await waitFor(() => expect(names()).toHaveLength(2));
+    expect(names().sort()).toEqual(['AMD Ryzen 5 5600', 'Intel Core i5 12400F']);
+    await pick(user, 'Memoria compatible', 'DDR5');
+    await waitFor(() => expect(names()).toHaveLength(5));
+    expect(search(router).getAll('memoryTypes')).toEqual(['DDR4', 'DDR5']);
+  });
+
+  it('los sí/no se eligen con dos opciones y volver a tocar la elegida la quita', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp('/catalogo?category=cpu');
+    await waitFor(() => expect(names()).toHaveLength(5));
+    await user.click(screen.getByText('Gráficos integrados', { selector: 'summary span' }));
+    await pick(user, 'Gráficos integrados', 'Sin gráficos integrados');
+    await waitFor(() => expect(search(router).get('hasIntegratedGraphics')).toBe('false'));
+    expect(
+      within(facetGroup('Gráficos integrados')).getByRole('button', {
+        name: 'Sin gráficos integrados',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await pick(user, 'Gráficos integrados', 'Sin gráficos integrados');
+    await waitFor(() => expect(search(router).has('hasIntegratedGraphics')).toBe(false));
+  });
+
+  it('los atributos se pueden combinar y cada chip quita solo el suyo', async () => {
+    const user = userEvent.setup();
+    renderApp('/catalogo?category=cpu&socket=AM5&minCores=6&maxTdpW=65');
+    await waitFor(() => expect(names()).toHaveLength(2)); // las dos ofertas del Ryzen 5 7600
+    await user.click(screen.getByRole('button', { name: 'Quitar filtro: TDP: Hasta 65 W' }));
+    await waitFor(() => expect(names()).toHaveLength(3));
+    expect(
+      screen.getByRole('button', { name: 'Quitar filtro: Núcleos: 6 o más' }),
+    ).toBeInTheDocument();
+  });
+
+  it('GPU: memoria de video de 12 GB o más deja solo la RTX 4070 SUPER', async () => {
+    const user = userEvent.setup();
+    renderApp('/catalogo?category=gpu');
+    await waitFor(() => expect(names()).toHaveLength(2));
+    await pick(user, 'Memoria de video', '12 GB o más');
+    await waitFor(() => expect(names()).toHaveLength(1));
+    expect(names()[0]).toMatch(/4070 SUPER/);
+  });
+
+  it('almacenamiento, fuente, gabinete y disipador también tienen sus filtros', async () => {
+    const user = userEvent.setup();
+    const { router, unmount } = renderApp('/catalogo?category=storage');
+    await waitFor(() => expect(names()).toHaveLength(1));
+    await pick(user, 'Capacidad', '2 TB o más'); // el SSD de la oferta es de 1 TB
+    await waitFor(() => expect(screen.getByText(/No encontramos ofertas/)).toBeInTheDocument());
+    expect(search(router).get('minCapacityGb')).toBe('2000');
+    unmount();
+
+    renderApp('/catalogo?category=psu&efficiencyRating=80%2B%20Gold&modular=Non-Modular');
+    expect(await screen.findByText(/No encontramos ofertas/)).toBeInTheDocument();
+  });
+
+  it('gabinete: "Admite tarjeta gráfica de 360 mm o más" deja los que la aceptan', async () => {
+    const user = userEvent.setup();
+    renderApp('/catalogo?category=case');
+    await waitFor(() => expect(names()).toHaveLength(3));
+    await pick(user, 'Admite tarjeta gráfica de', '360 mm o más');
+    await waitFor(() => expect(names()).toHaveLength(2));
+    expect(names().some((name) => /NR200P/.test(name))).toBe(false); // admite hasta 330 mm
+  });
+
+  it('disipador: solo aire o solo líquida', async () => {
+    const user = userEvent.setup();
+    renderApp('/catalogo?category=cooler');
+    await waitFor(() => expect(names()).toHaveLength(2));
+    await user.click(screen.getByText('Tipo', { selector: 'summary span' }));
+    await pick(user, 'Tipo', 'Líquida');
+    await waitFor(() => expect(screen.getByText(/No encontramos ofertas/)).toBeInTheDocument());
+  });
+
+  it('las primeras facetas se ven abiertas y las demás se despliegan al tocarlas', async () => {
+    const user = userEvent.setup();
+    renderApp('/catalogo?category=cpu');
+    await loaded();
+    const details = (label) =>
+      screen.getByText(label, { selector: 'summary span' }).closest('details');
+    expect(details('Socket de la placa base')).toHaveAttribute('open');
+    expect(details('Núcleos')).toHaveAttribute('open');
+    expect(details('TDP')).toHaveAttribute('open');
+    expect(details('Frecuencia turbo')).not.toHaveAttribute('open');
+    await user.click(screen.getByText('Frecuencia turbo', { selector: 'summary span' }));
+    expect(details('Frecuencia turbo')).toHaveAttribute('open');
+  });
+
+  it('una faceta con algo elegido llega abierta y muestra cuántas opciones hay marcadas', async () => {
+    renderApp('/catalogo?category=cpu&minThreads=16&memoryTypes=DDR5');
+    await loaded();
+    const summary = screen.getByText('Hilos', { selector: 'summary span' });
+    expect(summary.closest('details')).toHaveAttribute('open');
+    expect(within(summary).getByText('1')).toBeInTheDocument();
+    expect(
+      within(screen.getByText('Memoria compatible', { selector: 'summary span' })).getByText('1'),
+    ).toBeInTheDocument();
+  });
+
+  it('cambiar de categoría deja las facetas de la nueva y quita las de la anterior', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp('/catalogo?category=cpu&minCores=8');
+    await waitFor(() => expect(names()).toHaveLength(1));
+    await user.click(screen.getByRole('radio', { name: 'Tarjetas gráficas' }));
+    await waitFor(() => expect(names()).toHaveLength(2));
+    expect(search(router).has('minCores')).toBe(false);
+    expect(screen.queryByRole('group', { name: 'Núcleos' })).not.toBeInTheDocument();
+    expect(facetGroup('Memoria de video')).toBeInTheDocument();
+  });
+});
+
 describe('Catálogo: estados', () => {
   it('sin resultados explica qué hacer y "Quitar todos los filtros" limpia también la búsqueda', async () => {
     const user = userEvent.setup();

@@ -1,8 +1,8 @@
 import { offerListResponseSchema } from '@hw/contracts';
 import { constraintsFor } from '@hw/compat-engine';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { featuredOffers, searchOffers } from './catalog.js';
-import { findOffer } from './data.js';
+import { findOffer, offers } from './data.js';
 
 const search = (query) => searchOffers(new URLSearchParams(query));
 const names = (result) => result.items.map((item) => item.component.displayName);
@@ -139,5 +139,86 @@ describe('featuredOffers (imita GET /offers/featured)', () => {
     const { items } = featuredOffers(3);
     expect(items).toHaveLength(3);
     expect(items[0].component.specs).toBeUndefined();
+  });
+});
+
+const found = (query) =>
+  searchOffers(new URLSearchParams({ limit: '50', ...query })).items.map(
+    (offer) => offer.component.displayName,
+  );
+const cpu = (name) => offers.find((offer) => offer.component.displayName.includes(name));
+
+// El mock imita a la API: estas pruebas fijan el comportamiento que las pantallas esperan de ella
+describe('catálogo simulado: filtros técnicos', () => {
+  const touched = [];
+  afterEach(() => {
+    while (touched.length) touched.pop()();
+  });
+  /** Cambia un dato de un componente y lo deja como estaba al terminar la prueba. */
+  const setSpec = (offer, field, value) => {
+    const previous = offer.component.specs[field];
+    offer.component.specs[field] = value;
+    touched.push(() => {
+      offer.component.specs[field] = previous;
+    });
+  };
+
+  it('mínimos y máximos numéricos', () => {
+    expect(found({ category: 'cpu', minCores: '8' })).toEqual(['AMD Ryzen 7 7800X3D']);
+    expect(found({ category: 'cpu', maxTdpW: '65' })).not.toContain('AMD Ryzen 7 7800X3D');
+    expect(found({ category: 'cpu', minBoostClockGhz: '5.1' })).toEqual(
+      expect.arrayContaining(['AMD Ryzen 5 7600']),
+    );
+    expect(found({ category: 'gpu', minMemoryGb: '12' })).toHaveLength(1);
+    expect(found({ category: 'gpu', maxSlotWidth: '2' })).toHaveLength(0);
+    expect(found({ category: 'ram', maxCasLatency: '16' })).toHaveLength(1);
+  });
+
+  it('listas de texto sin distinguir mayúsculas, espacios ni guiones', () => {
+    expect(found({ category: 'motherboard', chipset: 'amd b650' })).toHaveLength(2);
+    expect(found({ category: 'motherboard', chipset: 'AMD-B650,Intel B760' })).toHaveLength(3);
+    expect(found({ category: 'gpu', interface: 'pcie 4.0 x8' })).toHaveLength(1);
+    expect(found({ category: 'psu', modular: 'Non-Modular' })).toHaveLength(0);
+  });
+
+  it('"formato" se aplica al formato de cada categoría', () => {
+    expect(found({ category: 'motherboard', form_factor: 'Micro ATX' })).toHaveLength(2);
+    expect(found({ category: 'case', form_factor: 'Mini ITX Tower' })).toHaveLength(1);
+    expect(found({ category: 'psu', form_factor: 'SFX' })).toHaveLength(0);
+    expect(found({ category: 'storage', form_factor: 'M.2-2280' })).toHaveLength(1);
+  });
+
+  it('listas de enteros y sí/no', () => {
+    expect(found({ category: 'ram', modulesQty: '2' }).length).toBeGreaterThan(0);
+    expect(found({ category: 'ram', modulesQty: '4' })).toHaveLength(0);
+    expect(found({ category: 'cooler', waterCooled: 'false' })).toHaveLength(2);
+    expect(found({ category: 'cooler', waterCooled: 'true' })).toHaveLength(0);
+  });
+
+  it('la memoria de la CPU basta con que admita alguno de los tipos pedidos', () => {
+    expect(found({ category: 'cpu', memoryTypes: 'DDR4' }).sort()).toEqual([
+      'AMD Ryzen 5 5600',
+      'Intel Core i5 12400F',
+    ]);
+    expect(found({ category: 'cpu', memoryTypes: 'DDR4,DDR5' })).toHaveLength(5);
+  });
+
+  it('un dato desconocido (null) no oculta la pieza', () => {
+    const ryzen = cpu('Ryzen 7 7800X3D');
+    setSpec(ryzen, 'cores', null);
+    setSpec(ryzen, 'tdpW', null);
+    setSpec(ryzen, 'memoryTypes', null);
+    setSpec(ryzen, 'hasIntegratedGraphics', null);
+    expect(found({ category: 'cpu', minCores: '16' })).toEqual(['AMD Ryzen 7 7800X3D']);
+    expect(found({ category: 'cpu', maxTdpW: '35' })).toEqual(['AMD Ryzen 7 7800X3D']);
+    expect(found({ category: 'cpu', memoryTypes: 'DDR3' })).toEqual(['AMD Ryzen 7 7800X3D']);
+    expect(found({ category: 'cpu', hasIntegratedGraphics: 'false' })).toEqual([
+      'AMD Ryzen 7 7800X3D',
+    ]);
+  });
+
+  it('un filtro solo aplica a su categoría', () => {
+    expect(found({ category: 'gpu', minCores: '64' })).toHaveLength(2);
+    expect(found({ category: 'psu', minMemoryGb: '24' })).toHaveLength(2);
   });
 });
