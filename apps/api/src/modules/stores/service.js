@@ -22,6 +22,9 @@ export function toStore(row) {
   };
 }
 
+/** Estados de verificación en los que la razón social y el NIT no se pueden cambiar. */
+export const LOCKED_STATUSES = ['pending_review', 'approved', 'suspended'];
+
 /** Lo que se muestra de un comercio verificado: nunca la razón social ni el NIT. */
 function toPublicStore(row) {
   return {
@@ -91,8 +94,21 @@ export function createStoresService({ repository, identity, verification }) {
       return toStore(await requireStore(userId));
     },
 
+    /**
+     * Actualiza el perfil. La razón social y el NIT identifican al comercio ante la verificación:
+     * mientras esté en revisión, aprobada o suspendida no se pueden cambiar (escribir el mismo
+     * valor que ya tienen no cuenta como cambio). Se pueden editar sin verificación enviada, con
+     * correcciones solicitadas o rechazada.
+     */
     async updateStore(userId, patch) {
       const store = await requireStore(userId);
+      const changesIdentity =
+        (patch.legalName !== undefined && patch.legalName !== store.legalName) ||
+        (patch.nit !== undefined && patch.nit !== store.nit);
+      if (changesIdentity) {
+        const { status } = await verification.getStatus(store.id);
+        if (LOCKED_STATUSES.includes(status)) throw new AppError('STORE_FIELDS_LOCKED');
+      }
       return toStore(await repository.update(store.id, patch));
     },
 

@@ -34,6 +34,11 @@ export const errorCodes = {
     status: 400,
     message: 'El enlace de recuperación no es válido o venció. Pide uno nuevo.',
   },
+  STORE_FIELDS_LOCKED: {
+    status: 409,
+    message:
+      'La razón social y el NIT no se pueden cambiar mientras la verificación está en revisión, aprobada o suspendida.',
+  },
   STORE_NOT_FOUND: { status: 404, message: 'No encontramos ese comercio.' },
   NOT_FOUND: { status: 404, message: 'No se encontró lo que buscas.' },
   INTERNAL_ERROR: { status: 500, message: 'Ocurrió un error inesperado. Intenta de nuevo.' },

@@ -47,8 +47,16 @@ describe('offersQuerySchema', () => {
   });
 
   it('cualquier filtro técnico exige category', () => {
+    // valores válidos para cada tipo: texto, número o sí/no
+    const booleans = ['hasIntegratedGraphics', 'waterCooled'];
+    const numeric = (key) =>
+      key.endsWith('_mm') ||
+      key.endsWith('_w') ||
+      /^(min|max)[A-Z]/.test(key) ||
+      key === 'modulesQty' ||
+      key === 'radiatorMm';
     for (const key of technicalFilterKeys) {
-      const value = key.endsWith('_mm') || key.endsWith('_w') ? '100' : 'x';
+      const value = booleans.includes(key) ? 'true' : numeric(key) ? '4' : 'x';
       expect(parse({ [key]: value }).success, key).toBe(false);
       expect(parse({ category: 'cpu', [key]: value }).success, key).toBe(true);
     }
@@ -64,8 +72,9 @@ describe('offersQuerySchema', () => {
     expect(parse({ includeSpecs: 'si' }).success).toBe(false);
   });
 
-  it('las claves de los filtros técnicos son las que devuelve constraintsFor del motor', () => {
-    expect(technicalFilterKeys).toEqual([
+  it('las claves de los filtros técnicos incluyen las que devuelve constraintsFor del motor', () => {
+    // Las diez primeras son las del motor de compatibilidad (HU-06); después van los atributos técnicos
+    expect(technicalFilterKeys.slice(0, 10)).toEqual([
       'socket',
       'ram_type',
       'form_factor',
@@ -77,6 +86,7 @@ describe('offersQuerySchema', () => {
       'min_cooler_height_mm',
       'min_wattage_w',
     ]);
+    expect(new Set(technicalFilterKeys).size).toBe(technicalFilterKeys.length);
   });
 });
 

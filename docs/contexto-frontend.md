@@ -262,6 +262,41 @@ Las formas de petición y respuesta están **[Propuestas]** hasta que Erick publ
 | `limit`, `cursor` | paginación |
 | `includeSpecs` **[Propuesto]** | `true` para traer `component.specs` en cada oferta (lo necesita el armador para evaluar sin pedidos extra) |
 
+**Filtros por atributos técnicos [Implementado].** Todos exigen `category` (sin ella, `422 VALIDATION_ERROR`); un filtro que no corresponde a la categoría consultada se ignora; **una pieza con el dato desconocido (`null`) nunca se oculta** (se muestra como "no verificable"); los valores inválidos o fuera de rango dan `422`. La respuesta, el orden y el cursor no cambian. Los de lista aceptan `a,b` o el parámetro repetido (`?x=a&x=b`), hasta 20 valores de 60 caracteres, y no distinguen mayúsculas, espacios ni guiones (`Micro ATX` = `micro-atx`); los booleanos son `true` o `false`; el nombre del parámetro es el del atributo de `specs` con prefijo `min`/`max` en los rangos.
+
+| Categoría | Parámetro | Tipo | Atributo (`specs`) |
+|---|---|---|---|
+| CPU | `socket` | lista | `socket` (ya existía) |
+| CPU | `minCores`, `minThreads` | mínimo (entero, 1–256 / 1–512) | `cores`, `threads` |
+| CPU | `minBaseClockGhz`, `minBoostClockGhz` | mínimo (decimal, hasta 10) | `baseClockGhz`, `boostClockGhz` |
+| CPU | `maxTdpW` | máximo (entero, 1–1500) | `tdpW` |
+| CPU | `memoryTypes` | lista (admite alguno) | `memoryTypes` |
+| CPU | `hasIntegratedGraphics` | `true`/`false` | `hasIntegratedGraphics` |
+| Placa | `socket`, `form_factor`, `ram_type` | lista (ya existían) | `socket`, `formFactor`, `ramType` |
+| Placa | `chipset` | lista | `chipset` |
+| Placa | `minRamSlots` (1–16), `minRamMaxGb`, `minM2Slots` (1–10) | mínimo | `ramSlots`, `ramMaxGb`, `m2Slots` |
+| RAM | `ram_type` | lista (ya existía) | `ramType` |
+| RAM | `minCapacityGb`, `minSpeedMhz` | mínimo | `capacityGb`, `speedMhz` |
+| RAM | `modulesQty` | lista de enteros | `modulesQty` |
+| RAM | `maxCasLatency` | máximo (1–100) | `casLatency` |
+| RAM | `form_factor` | lista | `formFactor` |
+| GPU | `minMemoryGb` | mínimo (1–256) | `memoryGb` |
+| GPU | `maxSlotWidth` | máximo (decimal, hasta 10) | `slotWidth` |
+| GPU | `maxTdpW` | máximo | `tdpW` |
+| GPU | `interface` | lista | `interface` |
+| GPU | `max_length_mm` | máximo (ya existía) | `lengthMm` |
+| Fuente | `min_wattage_w` | mínimo (ya existía) | `wattageW` |
+| Fuente | `efficiencyRating`, `modular`, `form_factor` | lista | `efficiencyRating`, `modular`, `formFactor` |
+| Caja | `form_factor` | lista | `formFactor` |
+| Caja | `supports_form_factor`, `min_gpu_length_mm`, `min_cooler_height_mm` | (ya existían) | `supportedMbFormFactors`, `maxGpuLengthMm`, `maxCoolerHeightMm` |
+| Disipador | `cooler_socket`, `max_height_mm` | (ya existían) | `sockets`, `heightMm` |
+| Disipador | `waterCooled` | `true`/`false` | `waterCooled` |
+| Disipador | `radiatorMm` | lista de enteros | `radiatorMm` |
+| Almacenamiento | `storageType`, `interface`, `form_factor` | lista | `storageType`, `interface`, `formFactor` |
+| Almacenamiento | `minCapacityGb` | mínimo | `capacityGb` |
+
+`form_factor` ahora aplica al formato propio de la categoría (placa, RAM, fuente, caja o almacenamiento); en CPU, GPU y disipador no hace nada. `maxTdpW` y `minCapacityGb` sirven en dos categorías (CPU/GPU y RAM/almacenamiento). No hay pares mínimo y máximo del mismo atributo, así que no existe el caso de un rango invertido. No se agregaron índices: con el volumen actual la consulta no lo necesita. Fuera de esta tarea (no están en la base): caché L3, serie e "incluye disipador" de la CPU, y la vista previa de la ficha.
+
 **Forma de una oferta en el listado** **[Propuesto]**:
 
 ```json
@@ -370,6 +405,7 @@ Un componente inexistente da `404 COMPONENT_NOT_FOUND` (con `details.componentId
 **Formas y comportamiento:**
 
 - **Convertirse (`POST /seller/convert`):** solo una cuenta `buyer`; responde `201 { accessToken, expiresIn, user, store }`. **Hay que reemplazar el token en memoria** por el nuevo (rol `seller`). Una cuenta que ya es vendedora recibe 403.
+- **Razón social y NIT bloqueados:** con la verificación en revisión (`pending_review`), aprobada o suspendida, `PATCH /seller/store` responde `409 STORE_FIELDS_LOCKED` si intenta cambiar `legalName` o `nit` (enviar el mismo valor que ya tienen no cuenta como cambio y el resto del perfil se edita normal). Sin verificación enviada, con correcciones solicitadas o rechazada sí se pueden cambiar.
 - **Tienda (`store`):** `{ id, legalName, tradeName, nit, description, logoUrl, whatsappE164, department, city, address, commercialCenter, latitude, longitude, openingHours, isVerified }`. `GET` y `PATCH /seller/store` responden `{ store }`. En `PATCH` se envían solo los campos que cambian (al menos uno); `whatsappE164` va como `+573XXXXXXXXX`, `nit` como `900123456-7`; `department`, `city`, `address`, `whatsappE164` y `nit` no aceptan `null` porque la verificación los exige.
 - **Estado de verificación:** `{ status, submittedAt, reviewerNote, deadlineAt, canReapplyAt }`, con `status` ∈ `not_submitted | pending_review | correction_requested | approved | rejected | suspended`. **En esta entrega no hay pantalla de carga de documentos:** la aprobación se simula en desarrollo con `npm run dev:approve-store -- <correo>` (README). Hasta entonces `POST/PATCH` de ofertas y las fotos responden `403 STORE_NOT_VERIFIED`; el inventario y la baja sí funcionan.
 - **Cascada:** `GET /catalog/brands?category=gpu` → `{ items: [{ id, name }] }`; `GET /catalog/models?category=gpu&brandId=3` → `{ items: [{ componentId, model, displayName }] }`. Con el `componentId` elegido se llama a `GET /components/{id}` para mostrar las especificaciones.

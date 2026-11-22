@@ -15,6 +15,7 @@ import {
   parseDatabaseUrl,
   quoteIdent,
   sortSqlFiles,
+  splitLines,
 } from './db-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -110,9 +111,7 @@ function migrate(conn) {
   const dir = join(dbDir, 'migrations');
   const files = existsSync(dir) ? sortSqlFiles(readdirSync(dir)) : [];
   const applied = new Set(
-    sql(conn, conn.database, 'SELECT name FROM public.schema_migrations')
-      .split('\n')
-      .filter(Boolean),
+    splitLines(sql(conn, conn.database, 'SELECT name FROM public.schema_migrations')),
   );
   const pending = files.filter((f) => !applied.has(f));
   if (pending.length === 0) return console.log('Migraciones: nada pendiente.');
