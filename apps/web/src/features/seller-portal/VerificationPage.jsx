@@ -14,6 +14,7 @@ import {
   timeLeft,
   TONES,
   TRUST_MESSAGE,
+  verificationEyebrow,
 } from './verification.js';
 import VerificationSimulator from './VerificationSimulator.jsx';
 
@@ -245,7 +246,9 @@ export default function VerificationPage() {
   return (
     <div className="mx-auto w-full max-w-[85rem] space-y-space-lg p-space-md lg:p-space-lg">
       <header className="space-y-space-xs">
-        <p className="text-label-sm uppercase tracking-wider text-primary">Comercio verificado</p>
+        <p className="text-label-sm uppercase tracking-wider text-primary">
+          {verificationEyebrow(data)}
+        </p>
         <h1 className="text-headline-lg-mobile text-on-surface md:text-headline-lg">
           Verificación del vendedor
         </h1>

@@ -6,6 +6,7 @@ import {
   sampleVerification,
   timeLeft,
   TRUST_MESSAGE,
+  verificationEyebrow,
 } from './verification.js';
 
 const NOW = Date.UTC(2026, 10, 18, 12, 0, 0);
@@ -113,5 +114,33 @@ describe('describeVerification', () => {
     expect(PUBLISH_BLOCKED_MESSAGE).toBe(
       'Aún no puedes publicar productos hasta que tu negocio sea verificado',
     );
+  });
+});
+
+describe('verificationEyebrow', () => {
+  it('solo dice "Comercio verificado" cuando el negocio está aprobado', () => {
+    expect(verificationEyebrow({ status: 'approved' })).toBe('Comercio verificado');
+    for (const status of [
+      'not_submitted',
+      'pending_review',
+      'correction_requested',
+      'rejected',
+      'suspended',
+    ]) {
+      expect(verificationEyebrow({ status })).not.toBe('Comercio verificado');
+    }
+  });
+
+  it('cada estado tiene su texto', () => {
+    expect(verificationEyebrow({ status: 'pending_review' })).toBe('Comercio en revisión');
+    expect(verificationEyebrow({ status: 'correction_requested' })).toBe('Corrección solicitada');
+    expect(verificationEyebrow({ status: 'rejected' })).toBe('Solicitud rechazada');
+    expect(verificationEyebrow({ status: 'suspended' })).toBe('Cuenta suspendida');
+    expect(verificationEyebrow({ status: 'not_submitted' })).toBe('Comercio sin verificar');
+  });
+
+  it('mientras no hay datos, un texto neutro', () => {
+    expect(verificationEyebrow(null)).toBe('Verificación');
+    expect(verificationEyebrow(undefined)).toBe('Verificación');
   });
 });

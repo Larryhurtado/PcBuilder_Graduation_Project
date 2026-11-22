@@ -83,7 +83,10 @@ describe('Ajustes de tienda: pantalla', () => {
       'href',
       '#inventario',
     );
-    expect(nav.getByRole('button', { name: /Seguridad y accesos/ })).toBeDisabled();
+    expect(nav.getByRole('link', { name: /Seguridad y accesos/ })).toHaveAttribute(
+      'href',
+      '#seguridad',
+    );
   });
 
   it('lo que aún no existe está deshabilitado como "Próximamente"', async () => {
@@ -293,5 +296,49 @@ describe('Ajustes de tienda: datos que faltan para verificar', () => {
   it('no avisa con el negocio completo', async () => {
     await open();
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  });
+});
+
+describe('Ajustes de tienda: seguridad y accesos', () => {
+  const security = () => within(screen.getByRole('region', { name: 'Seguridad' }));
+  const fill = async (user, current, next, confirm = next) => {
+    await user.type(screen.getByLabelText('Contraseña actual'), current);
+    await user.type(screen.getByLabelText('Nueva contraseña'), next);
+    await user.type(screen.getByLabelText('Confirmar nueva contraseña'), confirm);
+    await user.click(security().getByRole('button', { name: /Actualizar contraseña/ }));
+  };
+
+  it('la sección tiene su propio formulario, fuera del de la tienda', async () => {
+    await open();
+    const section = screen.getByRole('region', { name: 'Seguridad' });
+    expect(section.closest('form')).toBeNull();
+    expect(section.querySelector('form')).not.toBeNull();
+    const storeForm = screen.getAllByRole('button', { name: /Guardar cambios/ })[0].closest('form');
+    expect(storeForm).not.toBeNull();
+    expect(storeForm.contains(section)).toBe(false);
+  });
+
+  it('cambia la contraseña de la cuenta del vendedor', async () => {
+    const user = userEvent.setup();
+    await open();
+    await fill(user, seller.password, 'Nueva12345');
+    expect(await screen.findByText('Actualizamos tu contraseña.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Contraseña actual')).toHaveValue('');
+  });
+
+  it('con la contraseña actual incorrecta avisa en su campo', async () => {
+    const user = userEvent.setup();
+    await open();
+    await fill(user, 'Equivocada1', 'Nueva12345');
+    expect(await screen.findByText('La contraseña actual no es correcta.')).toBeInTheDocument();
+  });
+
+  it('guardar los datos de la tienda no toca la contraseña ni al revés', async () => {
+    const calls = capturePatch();
+    const user = userEvent.setup();
+    await open();
+    await fill(user, seller.password, 'Nueva12345');
+    await screen.findByText('Actualizamos tu contraseña.');
+    expect(calls).toHaveLength(0);
   });
 });
