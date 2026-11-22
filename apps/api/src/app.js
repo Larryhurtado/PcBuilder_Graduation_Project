@@ -81,6 +81,8 @@ export function createApp({
     const storage = storageOverride ?? defaultStorage(config);
     const verification = createVerificationModule({ db });
     const stores = createStoresModule({
+      storage,
+      supportWhatsapp: config.SUPPORT_WHATSAPP_E164 ?? null,
       db,
       identity: identity.facade,
       verification: verification.facade,

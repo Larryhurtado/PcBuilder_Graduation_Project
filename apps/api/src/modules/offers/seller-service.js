@@ -1,12 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '../../kernel/errors.js';
+import { EXTENSIONS, UPLOAD_NAME, isValidImage } from '../../kernel/images.js';
 
-const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png' };
-const MAGIC = {
-  'image/jpeg': Buffer.from([0xff, 0xd8, 0xff]),
-  'image/png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-};
-const UPLOAD_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png)$/;
 const iso = (value) => new Date(value).toISOString();
 
 /** Dirección pública por defecto de una foto guardada (almacenamiento local). */
@@ -95,15 +90,7 @@ export function createSellerOffersService({ repository, catalog, stores, storage
     /** Paso 2: guarda el archivo. Valida que el contenido sea de verdad JPG o PNG (no solo la cabecera HTTP). */
     async storeImage(userId, { name, mimeType, bytes }) {
       const store = await requireStore(userId, { verified: true });
-      const magic = MAGIC[mimeType];
-      const valid =
-        UPLOAD_NAME.test(name) &&
-        name.endsWith(`.${EXTENSIONS[mimeType]}`) &&
-        Buffer.isBuffer(bytes) &&
-        bytes.length > 0 &&
-        magic &&
-        bytes.subarray(0, magic.length).equals(magic);
-      if (!valid) throw new AppError('FILE_REJECTED');
+      if (!isValidImage({ name, mimeType, bytes })) throw new AppError('FILE_REJECTED');
       await storage.put(`offers/${store.id}/${name}`, bytes);
     },
 

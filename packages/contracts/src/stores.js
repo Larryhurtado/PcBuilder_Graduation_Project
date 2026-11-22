@@ -9,6 +9,74 @@ export const whatsappE164Schema = z
 const legalName = z.string().trim().min(2).max(200);
 const tradeName = z.string().trim().min(2).max(120);
 
+/** Marcadores que se pueden usar en la plantilla del mensaje de WhatsApp. */
+export const whatsappTemplatePlaceholders = ['producto', 'precio', 'plataforma'];
+
+/**
+ * Plantilla del mensaje prellenado de WhatsApp de una tienda (hasta 300 caracteres). Puede usar
+ * {producto}, {precio} y {plataforma}; cualquier otro marcador entre llaves se rechaza.
+ */
+export const whatsappTemplateSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(300)
+  .refine(
+    (text) =>
+      [...text.matchAll(/\{([^{}]*)\}/g)].every((m) => whatsappTemplatePlaceholders.includes(m[1])),
+    { message: 'Solo se permiten los marcadores {producto}, {precio} y {plataforma}' },
+  );
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora en formato HH:MM (24 horas)');
+
+/** Un día de atención: hora de apertura y de cierre, o `null` si ese día no abre. */
+const openingDay = z
+  .strictObject({ open: hhmm, close: hhmm })
+  .refine((day) => day.open < day.close, {
+    message: 'La hora de cierre debe ser después de la de apertura',
+  })
+  .nullable();
+
+export const weekdayKeys = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+];
+
+/**
+ * Horario de atención: un objeto con los días de la semana en inglés (`monday` … `sunday`). Cada
+ * día es `{ open: "09:00", close: "18:00" }` o `null` (cerrado); un día ausente se muestra como
+ * "sin información". `notes` es un texto libre opcional (p. ej. "Festivos cerrado").
+ * Ejemplo: `{ "monday": { "open": "09:00", "close": "18:00" }, "sunday": null, "notes": "..." }`.
+ */
+export const openingHoursSchema = z.strictObject({
+  monday: openingDay.optional(),
+  tuesday: openingDay.optional(),
+  wednesday: openingDay.optional(),
+  thursday: openingDay.optional(),
+  friday: openingDay.optional(),
+  saturday: openingDay.optional(),
+  sunday: openingDay.optional(),
+  notes: z.string().trim().max(200).optional(),
+});
+
+/** Lo que se lee del horario guardado: tolerante, para no romper pantallas si cambia la forma. */
+const openingHoursRead = z.record(z.string(), z.unknown());
+
+const contactEmail = z.string().trim().toLowerCase().email().max(254);
+const website = z
+  .string()
+  .trim()
+  .max(300)
+  .url()
+  .refine((url) => /^https?:\/\//i.test(url), {
+    message: 'La dirección debe empezar por http:// o https://',
+  });
+
 export const verificationStatusValues = [
   'not_submitted',
   'pending_review',
@@ -36,7 +104,14 @@ export const updateStoreBodySchema = z
     commercialCenter: z.string().trim().max(120).nullable(),
     latitude: z.number().min(-90).max(90).nullable(),
     longitude: z.number().min(-180).max(180).nullable(),
-    openingHours: z.record(z.string(), z.unknown()).nullable(),
+    openingHours: openingHoursSchema.nullable(),
+    whatsappTemplate: whatsappTemplateSchema.nullable(),
+    contactEmail: contactEmail.nullable(),
+    website: website.nullable(),
+    /** `true` pausa todo el catálogo de la tienda; al reanudarlo cada oferta conserva su estado. */
+    catalogPaused: z.boolean(),
+    /** Clave del logo ya subido (paso 2 de la subida); `null` lo quita. */
+    logoKey: z.string().max(300).nullable(),
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, { message: 'Envía al menos un campo' });
@@ -55,7 +130,12 @@ export const storeSchema = z.object({
   commercialCenter: z.string().nullable(),
   latitude: z.number().nullable(),
   longitude: z.number().nullable(),
-  openingHours: z.record(z.string(), z.unknown()).nullable(),
+  openingHours: openingHoursRead.nullable(),
+  /** Los campos nuevos son opcionales para no romper respuestas anteriores. */
+  whatsappTemplate: z.string().nullish(),
+  contactEmail: z.string().nullish(),
+  website: z.string().nullish(),
+  catalogPaused: z.boolean().optional(),
   isVerified: z.boolean(),
 });
 
@@ -88,7 +168,15 @@ export const publicStoreSchema = z.object({
   address: z.string().nullable(),
   whatsappE164: z.string().nullable(),
   offersCount: z.number(),
+  /** Opcionales para no romper respuestas anteriores. */
+  openingHours: openingHoursRead.nullish(),
+  website: z.string().nullish(),
+  contactEmail: z.string().nullish(),
+  whatsappTemplate: z.string().nullish(),
 });
+
+/** GET /support: número de soporte por WhatsApp de la plataforma (o `null` si no está configurado). */
+export const supportResponseSchema = z.object({ whatsappE164: z.string().nullable() });
 
 export const publicStoresResponseSchema = z.object({ items: z.array(publicStoreSchema) });
 

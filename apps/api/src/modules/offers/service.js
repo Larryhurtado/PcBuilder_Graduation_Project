@@ -13,6 +13,7 @@ function toStore(row) {
     department: row.department ?? null,
     commercialCenter: row.commercialCenter ?? null,
     whatsappE164: row.whatsappE164 ?? null,
+    whatsappTemplate: row.whatsappTemplate ?? null,
   };
 }
 

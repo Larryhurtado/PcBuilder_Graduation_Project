@@ -37,6 +37,10 @@ describe.skipIf(!url)('directorio de comercios contra PostgreSQL', () => {
       address: expect.any(String),
       whatsappE164: expect.stringMatching(/^\+57/),
       offersCount: expect.any(Number),
+      openingHours: null,
+      website: null,
+      contactEmail: null,
+      whatsappTemplate: null,
     });
     expect(JSON.stringify(res.body)).not.toMatch(/nit|legalName/i);
     // ordenados por cantidad de ofertas, de más a menos
@@ -104,6 +108,10 @@ describe.skipIf(!url)('directorio de comercios contra PostgreSQL', () => {
           'logoUrl',
           'name',
           'offersCount',
+          'openingHours',
+          'website',
+          'contactEmail',
+          'whatsappTemplate',
           'whatsappE164',
         ].sort(),
       );

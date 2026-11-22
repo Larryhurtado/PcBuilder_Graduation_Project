@@ -17,15 +17,18 @@ export function createStoresModule({
   auth,
   rateLimitOptions,
   imageUrl,
+  storage,
+  supportWhatsapp,
 }) {
   const service = createStoresService({
     repository: createStoresRepository(db),
     identity,
     verification,
     imageUrl,
+    storage,
   });
   return {
-    router: createStoresRouter({ service, auth, rateLimitOptions }),
+    router: createStoresRouter({ service, auth, rateLimitOptions, supportWhatsapp }),
     facade: { getStoreByOwner: service.getStoreByOwner },
   };
 }

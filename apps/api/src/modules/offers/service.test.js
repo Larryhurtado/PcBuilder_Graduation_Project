@@ -103,6 +103,7 @@ describe('offers service: search', () => {
         department: 'Valle del Cauca',
         commercialCenter: 'C.C. Pasarela',
         whatsappE164: '+573000000001',
+        whatsappTemplate: null,
       },
     });
     expect(offerListResponseSchema.safeParse({ items, nextCursor: null }).success).toBe(true);

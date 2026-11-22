@@ -1,6 +1,7 @@
 import { escapeLike } from '../../kernel/sql.js';
 
 const COLUMNS = `id, legal_name, trade_name, nit, description, logo_key, whatsapp_e164, department,
+  contact_email, website, whatsapp_template, catalog_paused,
   city, address, commercial_center, latitude, longitude, opening_hours, is_verified`;
 
 /**
@@ -9,7 +10,8 @@ const COLUMNS = `id, legal_name, trade_name, nit, description, logo_key, whatsap
  */
 const PUBLIC_SELECT = `
   SELECT s.id, s.trade_name, s.description, s.logo_key, s.department, s.city,
-         s.commercial_center, s.address, s.whatsapp_e164,
+         s.commercial_center, s.address, s.whatsapp_e164, s.website, s.contact_email,
+         s.opening_hours, s.whatsapp_template,
          COALESCE(o.total, 0)::int AS offers_count
     FROM stores.stores s
     LEFT JOIN (SELECT store_id, count(*) AS total
@@ -29,6 +31,11 @@ const UPDATABLE = {
   latitude: 'latitude',
   longitude: 'longitude',
   openingHours: 'opening_hours',
+  contactEmail: 'contact_email',
+  website: 'website',
+  whatsappTemplate: 'whatsapp_template',
+  catalogPaused: 'catalog_paused',
+  logoKey: 'logo_key',
 };
 
 /** Acceso a `stores.stores`. @param {{ query: Function }} db */
