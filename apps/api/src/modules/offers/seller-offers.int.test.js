@@ -242,7 +242,8 @@ describe.skipIf(!url)('inventario del vendedor contra PostgreSQL', () => {
       .patch(`/api/v1/seller/offers/${offer.offerId}`)
       .set(bearer(B))
       .send({ priceCop: 1 });
-    expect(edit.status).toBe(403); // B no está verificado: ni siquiera llega a buscar la oferta
+    // la oferta no es de B: se busca primero entre las suyas y no se revela que existe (404)
+    expect(edit.status).toBe(404);
     const del = await request(app).delete(`/api/v1/seller/offers/${offer.offerId}`).set(bearer(B));
     expect(del.status).toBe(404);
     const stillThere = await request(app).get(`/api/v1/offers/${offer.offerId}`);
@@ -267,6 +268,7 @@ describe.skipIf(!url)('inventario del vendedor contra PostgreSQL', () => {
       whatsappClicks: 1,
       activeOffers: 2,
       pausedOffers: 0,
+      draftOffers: 0,
     });
     expect(res.body.daily).toHaveLength(7);
     expect(res.body.daily.at(-1)).toMatchObject({ views: 1, whatsappClicks: 1 });
@@ -281,6 +283,7 @@ describe.skipIf(!url)('inventario del vendedor contra PostgreSQL', () => {
       whatsappClicks: 0,
       activeOffers: 0,
       pausedOffers: 0,
+      draftOffers: 0,
     });
     expect(
       (

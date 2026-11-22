@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { MAX_IMPORT_ROWS, importRowSchema, inventoryCsvColumns } from '@hw/contracts';
 import { AppError } from '../../kernel/errors.js';
 import { EXTENSIONS, UPLOAD_NAME, isValidImage } from '../../kernel/images.js';
+import { parseCsv, toCsv } from './csv.js';
 
 const iso = (value) => new Date(value).toISOString();
 
@@ -15,6 +17,9 @@ function toSellerOffer(row, imageUrl) {
     condition: row.itemCondition,
     warrantyMonths: row.warrantyMonths,
     description: row.description ?? null,
+    sku: row.sku ?? null,
+    stock: row.stock ?? null,
+    outOfStock: row.stock === 0,
     publishedAt: iso(row.publishedAt),
     updatedAt: iso(row.updatedAt),
     component: {
@@ -41,9 +46,19 @@ function toSellerOffer(row, imageUrl) {
  *   storage: ReturnType<import('../../kernel/storage.js').createLocalStorage>,
  * }} deps `catalog` y `stores` son las fachadas públicas de esos módulos (regla M-1)
  */
-export function createSellerOffersService({ repository, catalog, stores, storage }) {
+export function createSellerOffersService({ repository, catalog, stores, storage, notifications }) {
   // Cada almacenamiento sabe cómo se ve la dirección pública de sus fotos
   const imageUrl = storage.url ?? defaultImageUrl;
+
+  /** Avisa al vendedor (en la campana) que una oferta se agotó y se ocultó del catálogo. */
+  async function notifySoldOut(userId, offerId, displayName) {
+    await notifications?.notify(userId, {
+      kind: 'offer_out_of_stock',
+      title: `Oferta agotada${displayName ? `: ${displayName}` : ''}`,
+      body: 'Las existencias llegaron a 0, así que la oferta se ocultó del catálogo. Actualiza el stock para volver a mostrarla.',
+      data: { offerId },
+    });
+  }
   async function requireStore(userId, { verified }) {
     const store = await stores.getStoreByOwner(userId);
     if (!store)
@@ -100,7 +115,8 @@ export function createSellerOffersService({ repository, catalog, stores, storage
     },
 
     async create(userId, body) {
-      const store = await requireStore(userId, { verified: true });
+      // Un borrador se puede guardar sin comercio verificado; publicar sí lo exige
+      const store = await requireStore(userId, { verified: !body.draft });
       if (!(await catalog.exists(body.componentId))) throw new AppError('COMPONENT_NOT_FOUND');
       await checkImageKeys(store.id, body.imageKeys);
       const id = await repository.createWithImages({ storeId: store.id, ...body });
@@ -108,15 +124,30 @@ export function createSellerOffersService({ repository, catalog, stores, storage
     },
 
     async update(userId, offerId, patch) {
-      const store = await requireStore(userId, { verified: true });
+      const store = await requireStore(userId, { verified: false });
+      const current = await repository.findOwned(offerId, store.id);
+      if (!current) throw notFound();
+      // Editar una oferta publicada exige comercio verificado; un borrador no
+      if (current.status !== 'draft' && !store.isVerified) throw new AppError('STORE_NOT_VERIFIED');
       if (patch.imageKeys) await checkImageKeys(store.id, patch.imageKeys);
       if (!(await repository.updateWithImages(offerId, store.id, patch))) throw notFound();
+      if (patch.stock === 0 && current.stock !== 0 && current.status === 'active') {
+        await notifySoldOut(userId, offerId, current.displayName);
+      }
       return loadOwned(offerId, store.id);
     },
 
-    /** Interruptor activo/pausado. Activar exige comercio verificado (también lo exige un disparador de la base). */
+    /**
+     * Interruptor activo/pausado. Activar un borrador lo publica. Siempre exige comercio verificado
+     * (también lo exige un disparador de la base).
+     */
     async setVisibility(userId, offerId, status) {
       const store = await requireStore(userId, { verified: true });
+      const current = await repository.findOwned(offerId, store.id);
+      if (!current) throw notFound();
+      if (current.status === 'draft' && status !== 'active') {
+        throw new AppError('VALIDATION_ERROR', { message: 'Un borrador solo se puede publicar.' });
+      }
       if (!(await repository.setStatus(offerId, store.id, status))) throw notFound();
       return loadOwned(offerId, store.id);
     },
@@ -127,7 +158,143 @@ export function createSellerOffersService({ repository, catalog, stores, storage
       if (!(await repository.softDelete(offerId, store.id))) throw notFound();
     },
 
+    /** Inventario completo en CSV (las columnas de `inventoryCsvColumns`). */
+    async exportCsv(userId) {
+      const store = await requireStore(userId, { verified: false });
+      const rows = await repository.listByStore(store.id);
+      return toCsv(
+        inventoryCsvColumns,
+        rows.map((row) => ({
+          componentId: row.componentId,
+          product: row.displayName,
+          brand: row.brand,
+          category: row.category,
+          condition: row.itemCondition,
+          priceCop: row.priceCop,
+          warrantyMonths: row.warrantyMonths,
+          stock: row.stock,
+          sku: row.sku,
+          status: row.status,
+          description: row.description,
+        })),
+      );
+    },
+
+    /**
+     * Importa un CSV: crea las ofertas nuevas y actualiza las que ya existen (mismo producto y
+     * estado nuevo/usado). Todo o nada: si alguna fila tiene errores no se guarda ninguna y se
+     * devuelven los errores por línea. Con `dryRun` solo se valida y se cuenta.
+     */
+    async importCsv(userId, text, { dryRun = false } = {}) {
+      const store = await requireStore(userId, { verified: true });
+      const { headers, records } = parseCsv(text);
+      const fail = (message, errors = []) =>
+        new AppError('VALIDATION_ERROR', { message, details: { errors } });
+
+      const missing = ['componentId', 'condition', 'priceCop'].filter((h) => !headers.includes(h));
+      if (missing.length) {
+        throw fail(`Al archivo le faltan columnas obligatorias: ${missing.join(', ')}.`);
+      }
+      if (records.length === 0) throw fail('El archivo no tiene filas para importar.');
+      if (records.length > MAX_IMPORT_ROWS) {
+        throw fail(`El archivo tiene ${records.length} filas; el máximo es ${MAX_IMPORT_ROWS}.`);
+      }
+
+      const errors = [];
+      const rows = [];
+      const seen = new Map();
+      for (const { line, cells } of records) {
+        const raw = {};
+        headers.forEach((header, i) => {
+          if (
+            !inventoryCsvColumns.includes(header) ||
+            ['product', 'brand', 'category'].includes(header)
+          )
+            return;
+          const value = (cells[i] ?? '').trim();
+          if (value === '') return;
+          raw[header] =
+            ['priceCop', 'warrantyMonths', 'stock'].includes(header) && /^\d+$/.test(value)
+              ? Number(value)
+              : value;
+        });
+        const parsed = importRowSchema.safeParse(raw);
+        if (!parsed.success) {
+          for (const issue of parsed.error.issues) {
+            errors.push({ line, column: issue.path.join('.') || null, message: issue.message });
+          }
+          continue;
+        }
+        const key = `${parsed.data.componentId}:${parsed.data.condition}`;
+        if (seen.has(key)) {
+          errors.push({
+            line,
+            column: 'componentId',
+            message: `Repetida: ya aparece en la línea ${seen.get(key)} con el mismo estado.`,
+          });
+          continue;
+        }
+        seen.set(key, line);
+        rows.push({ line, ...parsed.data });
+      }
+
+      const known = await repository.existingComponentIds([
+        ...new Set(rows.map((r) => r.componentId)),
+      ]);
+      for (const row of rows) {
+        if (!known.has(row.componentId)) {
+          errors.push({
+            line: row.line,
+            column: 'componentId',
+            message: 'Ese producto no está en el catálogo.',
+          });
+        }
+      }
+      if (errors.length) {
+        errors.sort((a, b) => a.line - b.line);
+        throw fail(
+          `El archivo tiene ${errors.length} error(es); no se importó nada.`,
+          errors.slice(0, 50),
+        );
+      }
+
+      if (dryRun) {
+        const live = await repository.existingKeys(
+          store.id,
+          rows.map((r) => r.componentId),
+        );
+        const updated = rows.filter((r) => live.has(`${r.componentId}:${r.condition}`)).length;
+        return { dryRun: true, total: rows.length, created: rows.length - updated, updated };
+      }
+      const result = await repository.importRows(store.id, rows);
+      for (const sold of result.soldOut) {
+        await notifySoldOut(userId, sold.offerId, sold.displayName);
+      }
+      return {
+        dryRun: false,
+        total: rows.length,
+        created: result.created,
+        updated: result.updated,
+      };
+    },
+
     /** Conteo por estado, para el resumen del panel (lo usa el módulo analytics vía fachada). */
     countByStatus: (storeId) => repository.countByStatus(storeId),
+
+    /** Datos para mostrar de varias ofertas del comercio (lo usa el módulo analytics vía fachada). */
+    async describeOffers(storeId, offerIds) {
+      const rows = await repository.describeForStore(storeId, offerIds);
+      return new Map(
+        rows.map((row) => [
+          row.offerId,
+          {
+            displayName: row.displayName,
+            category: row.category,
+            priceCop: row.priceCop,
+            status: row.status,
+          },
+        ]),
+      );
+    },
   };
 }

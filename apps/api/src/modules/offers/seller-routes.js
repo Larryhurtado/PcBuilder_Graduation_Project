@@ -8,6 +8,7 @@ import {
   visibilityBodySchema,
 } from '@hw/contracts';
 import express, { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { validate } from '../../http/validate.js';
 import { AppError } from '../../kernel/errors.js';
 
@@ -22,8 +23,17 @@ function rejectBadUpload(error, _req, _res, next) {
  * @param {{ service: ReturnType<import('./seller-service.js').createSellerOffersService>,
  *   auth: { requireAuth: Function, requireRole: Function } }} deps
  */
-export function createSellerOffersRouter({ service, auth }) {
+export function createSellerOffersRouter({ service, auth, importRateLimitOptions = {} }) {
   const router = Router();
+  // La carga masiva toca muchas filas: máximo 20 por hora por IP
+  const importLimiter = rateLimit({
+    windowMs: 60 * 60_000,
+    limit: 20,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (_req, _res, next) => next(new AppError('RATE_LIMITED')),
+    ...importRateLimitOptions,
+  });
   const seller = [auth.requireAuth, auth.requireRole('seller')];
   const idParams = validate({ params: offerIdParamsSchema });
 
@@ -64,6 +74,36 @@ export function createSellerOffersRouter({ service, auth }) {
   router.get('/seller/offers', ...seller, async (req, res) => {
     res.json({ items: await service.list(req.user.userId) });
   });
+
+  // Inventario en CSV (UTF-8 con BOM, para abrir en Excel con las tildes bien)
+  router.get('/seller/offers/export.csv', ...seller, async (req, res) => {
+    const csv = await service.exportCsv(req.user.userId);
+    const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+    res
+      .status(200)
+      .set({
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="inventario-${day}.csv"`,
+      })
+      .send(csv);
+  });
+
+  // Carga masiva: el cuerpo es el CSV como texto. Con ?dryRun=true solo se valida y se cuenta.
+  router.post(
+    '/seller/offers/import',
+    importLimiter,
+    ...seller,
+    express.text({ type: ['text/csv', 'text/plain', 'application/csv'], limit: '1mb' }),
+    async (req, res) => {
+      if (typeof req.body !== 'string' || req.body.trim() === '') {
+        throw new AppError('VALIDATION_ERROR', {
+          message: 'Envía el contenido del CSV como texto (Content-Type: text/csv).',
+        });
+      }
+      const dryRun = req.query.dryRun === 'true';
+      res.json(await service.importCsv(req.user.userId, req.body, { dryRun }));
+    },
+  );
 
   router.patch(
     '/seller/offers/:id/visibility',

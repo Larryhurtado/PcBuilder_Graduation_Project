@@ -427,6 +427,32 @@ Un componente inexistente da `404 COMPONENT_NOT_FOUND` (con `details.componentId
 - **Errores propios:** `409 OFFER_DUPLICATE` (mismo producto y mismo estado ya publicado), `404 COMPONENT_NOT_FOUND`, `404 NOT_FOUND` (oferta inexistente o de otro comercio), `422 VALIDATION_ERROR` (foto ajena, repetida o no subida), `422 FILE_REJECTED`, `403 STORE_NOT_VERIFIED`.
 - **Resumen del panel:** `GET /seller/analytics/summary?from=AAAA-MM-DD&to=AAAA-MM-DD` → `{ totals: { views, whatsappClicks, activeOffers, pausedOffers }, daily: [{ day, views, whatsappClicks }] }`. Sin parámetros: últimos 7 días terminando hoy (hora de Colombia); para 30 días se envía `from` 29 días antes de `to`. Máximo 90 días. `daily` trae todos los días del rango (con ceros); las ofertas activas y pausadas son las de hoy.
 
+**Portal del vendedor, entrega de noviembre [Implementado].**
+
+*Perfil de la tienda (`PATCH /seller/store`, todos opcionales; `null` los quita salvo `catalogPaused`):*
+- **`openingHours`:** objeto con los días en inglés `monday` … `sunday`; cada uno es `{ open: "09:00", close: "18:00" }` (24 horas, `close` después de `open`) o `null` (ese día cierra); un día ausente = sin información. Más `notes` (texto libre, hasta 200). Un día con otro nombre, una hora mal escrita o con campos de más da `422`. Sale igual en `GET /seller/store` y en el perfil público (`GET /stores/{id}` y `GET /stores`). Esquema: `openingHoursSchema`.
+- **`whatsappTemplate`:** hasta 300 caracteres; puede llevar `{producto}`, `{precio}` y `{plataforma}` (cualquier otro marcador entre llaves da `422`). **Viaja en cada oferta** (`offer.store.whatsappTemplate`, `null` si la tienda no tiene plantilla: usar el mensaje estándar) y en el perfil público.
+- **`contactEmail`** (correo, se guarda en minúsculas) y **`website`** (debe empezar por `http://` o `https://`): visibles en el perfil público.
+- **`catalogPaused: true`** pausa **todo el catálogo**: ninguna oferta de la tienda aparece en el catálogo, en la ficha ni en el conteo del directorio, **sin cambiar el estado de cada oferta**; al volver a `false` cada una queda como estaba (las que ya estaban pausadas siguen pausadas). El vendedor sigue viendo su inventario completo.
+- **Logo** (no exige verificación): `POST /seller/store/logo/presign` `{ fileName, mimeType, sizeBytes }` → `{ uploadUrl, storageKey }`; `PUT` del archivo crudo a `uploadUrl` (JPG o PNG, hasta 5 MB, `FILE_REJECTED` si no lo es de verdad); luego `PATCH /seller/store { logoKey: storageKey }` y la tienda devuelve `logoUrl`. Otro `logoKey` reemplaza al anterior (se borra del almacenamiento) y `logoKey: null` lo quita. Un logo que no se subió o es de otra tienda da `422`.
+- **`GET /support`** (público): `{ whatsappE164 }` con el número de soporte de la plataforma, `null` si no está configurado (variable `SUPPORT_WHATSAPP_E164`).
+
+*Inventario (`/seller/offers`):*
+- **Existencias y SKU:** `POST` y `PATCH` aceptan `stock` (entero de 0 a 1.000.000, o `null` = sin control de existencias) y `sku` (hasta 60 caracteres, o `null`). La oferta del vendedor trae `sku`, `stock` y `outOfStock`. **Con `stock: 0` la oferta se oculta sola del catálogo** (sigue `active` en el inventario, con `outOfStock: true`) y vuelve al reponer. La primera vez que llega a 0 el vendedor recibe una notificación.
+- **Borradores:** `POST` con `draft: true` guarda la oferta **sin publicar** (`status: "draft"`) y **sin exigir comercio verificado**; también se puede editar sin verificar. Activarla con `PATCH /seller/offers/{id}/visibility { status: "active" }` la publica (ahí sí exige verificación, `403 STORE_NOT_VERIFIED`); un borrador no se puede "pausar" (`422`). Un borrador ocupa la combinación producto + estado (`409 OFFER_DUPLICATE` al duplicar) y cuenta en `totals.draftOffers` del panel.
+- **Exportar:** `GET /seller/offers/export.csv` → CSV (UTF-8 con BOM, para Excel) con las columnas `componentId, product, brand, category, condition, priceCop, warrantyMonths, stock, sku, status, description` (`inventoryCsvColumns`). Las celdas que empiezan por `= + - @` se escriben como texto.
+- **Importar:** `POST /seller/offers/import` con el CSV **como texto** (`Content-Type: text/csv`, hasta 1 MB y 500 filas; 20 por hora por IP). Columnas obligatorias: `componentId`, `condition` (`new` o `used`), `priceCop`; opcionales: `warrantyMonths`, `stock` (vacío = sin control), `sku`, `status` (`active` por defecto, `paused` o `draft`) y `description`; `product`, `brand` y `category` se ignoran. Acepta coma o punto y coma (Excel en español). Si el producto + estado ya está publicado se **actualiza**; si no, se **crea**. **Es todo o nada:** si alguna fila tiene errores no se guarda ninguna y responde `422` con `details.errors: [{ line, column, message }]` (línea del archivo, hasta 50 errores). Con `?dryRun=true` solo valida y cuenta. Respuesta `200 { dryRun, total, created, updated }`. Exige comercio verificado. Lo exportado se puede volver a importar tal cual.
+
+*Notificaciones (la campana, solo vendedores):*
+- `GET /seller/notifications?unread=true&limit=20` → `{ items: [{ id, kind, title, body, data, createdAt, read }], unreadCount }`, de la más reciente a la más antigua.
+- `POST /seller/notifications/{id}/read` y `POST /seller/notifications/read-all` → `204`. Una notificación de otra persona da `404`.
+- `kind` hoy: `offer_out_of_stock` (`data.offerId`) y `store_approved` (`data.storeId`, que deja `npm run dev:approve-store`). No hay envío por correo todavía.
+
+*Métricas:*
+- **`GET /seller/analytics/summary`** ahora trae `previous: { from, to, totals: { views, whatsappClicks } }`, el periodo inmediatamente anterior y de la misma duración, así que no hace falta la segunda llamada; y `totals.draftOffers`.
+- **`GET /seller/analytics/top-offers?from=&to=&limit=`** (`limit` 1–20, por defecto 5; mismo rango por defecto que el resumen) → `{ items: [{ offerId, views, whatsappClicks, displayName, category, priceCop, status }] }`, ordenado por clics y luego por vistas. `status` puede ser `deleted` si la oferta se dio de baja después de recibir eventos.
+- **`GET /seller/analytics/by-hour?from=&to=`** → `{ hours: [{ hour, views, whatsappClicks }] }` con las **24 horas** (0 a 23, hora de Colombia), con ceros donde no hubo eventos.
+
 **Validaciones que el frontend repite con Zod [Decidido]:**
 
 | Campo | Regla |
