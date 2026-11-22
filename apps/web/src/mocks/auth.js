@@ -1,7 +1,14 @@
 // Autenticación simulada (POST /auth/login, /auth/refresh, /auth/logout y GET /me). Imita la cookie
 // de refresco con una variable: mientras haya "sesión", /auth/refresh devuelve un token nuevo.
 // Las cuentas de abajo son SOLO de demostración para el desarrollo con VITE_USE_MOCKS=true.
-import { forgotBodySchema, registerBodySchema, resetBodySchema } from '@hw/contracts';
+import {
+  changePasswordBodySchema,
+  deleteAccountBodySchema,
+  forgotBodySchema,
+  registerBodySchema,
+  resetBodySchema,
+  updateMeBodySchema,
+} from '@hw/contracts';
 import { http, HttpResponse } from 'msw';
 
 export const demoUsers = [
@@ -154,5 +161,48 @@ export const authHandlers = [
     return user
       ? HttpResponse.json({ user: publicUser(user) })
       : error(401, 'UNAUTHENTICATED', 'Debes iniciar sesión para continuar.');
+  }),
+
+  // Cambiar el nombre (PATCH /me)
+  http.patch(api('/me'), async ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return error(401, 'UNAUTHENTICATED', 'Debes iniciar sesión para continuar.');
+    const parsed = updateMeBodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return error(422, 'VALIDATION_ERROR', 'Hay datos que no son válidos.');
+    return HttpResponse.json({ user: publicUser(updateMockUser(user.id, parsed.data)) });
+  }),
+
+  // Cambiar la contraseña (POST /me/password): 401 INVALID_CREDENTIALS si la actual no coincide
+  http.post(api('/me/password'), async ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return error(401, 'UNAUTHENTICATED', 'Debes iniciar sesión para continuar.');
+    const parsed = changePasswordBodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return error(422, 'VALIDATION_ERROR', 'Hay datos que no son válidos.');
+    if (parsed.data.currentPassword !== user.password) {
+      return error(401, 'INVALID_CREDENTIALS', 'Correo o contraseña incorrectos.');
+    }
+    updateMockUser(user.id, { password: parsed.data.newPassword });
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // Eliminar la cuenta (DELETE /me): solo compradores; los vendedores van por soporte (403)
+  http.delete(api('/me'), async ({ request }) => {
+    const user = userFromRequest(request);
+    if (!user) return error(401, 'UNAUTHENTICATED', 'Debes iniciar sesión para continuar.');
+    const parsed = deleteAccountBodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return error(422, 'VALIDATION_ERROR', 'Hay datos que no son válidos.');
+    if (user.role !== 'buyer') {
+      return error(
+        403,
+        'ROLE_FORBIDDEN',
+        'Las cuentas de vendedor se eliminan por medio de soporte.',
+      );
+    }
+    if (parsed.data.password !== user.password) {
+      return error(401, 'INVALID_CREDENTIALS', 'Correo o contraseña incorrectos.');
+    }
+    users = users.filter((item) => item.id !== user.id);
+    current = null;
+    return new HttpResponse(null, { status: 204 });
   }),
 ];

@@ -265,6 +265,27 @@ describe('Armado compartido: ofertas que cambiaron', () => {
     expect(screen.getByText('Ofertas vigentes: 0 de 8')).toBeInTheDocument();
   });
 
+  it('una pieza sola, sin reglas que verificar, no se marca como sin oferta', async () => {
+    const full = buildWithTotal('SOLOcpu001', 0);
+    const cpuItem = full.build.items.slice(0, 1);
+    server.use(
+      http.get(route('/builds/:shareCode'), () =>
+        HttpResponse.json({
+          ...full,
+          build: {
+            ...full.build,
+            items: cpuItem,
+            totalPriceCop: findOffer('AMD Ryzen 7 7800X3D').priceCop,
+          },
+        }),
+      ),
+    );
+    await open('SOLOcpu001');
+    await loaded();
+    expect(pieces().getByText('Sin reglas por verificar')).toBeInTheDocument();
+    expect(pieces().queryByText('Sin oferta vigente')).not.toBeInTheDocument();
+  });
+
   it('si el total cambió desde que se guardó lo dice', async () => {
     server.use(
       http.get(route('/builds/:shareCode'), ({ params }) =>
