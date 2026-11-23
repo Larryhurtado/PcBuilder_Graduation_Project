@@ -275,3 +275,30 @@ describe('Ficha: logo de la tienda en la lista de ofertas', () => {
     expect(other.textContent.trim().length).toBeGreaterThan(0);
   });
 });
+
+describe('Ficha: enlaces a la tienda', () => {
+  it('el nombre de cada tienda y "Ver tienda" llevan a su perfil', async () => {
+    await open();
+    const list = await screen.findByRole('region', { name: /Ofertas verificadas/ });
+    for (const offer of [cheap, dear]) {
+      const name = within(list).getByRole('link', { name: offer.store.name });
+      expect(name).toHaveAttribute('href', `/tiendas/${offer.store.id}`);
+      const more = within(list).getByRole('link', { name: `Ver el perfil de ${offer.store.name}` });
+      expect(more).toHaveAttribute('href', `/tiendas/${offer.store.id}`);
+      expect(more).toHaveTextContent('Ver tienda');
+    }
+  });
+
+  it('tocar el nombre de la tienda abre su perfil', async () => {
+    const { user, router } = await open();
+    const list = await screen.findByRole('region', { name: /Ofertas verificadas/ });
+    await user.click(within(list).getByRole('link', { name: cheap.store.name }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/tiendas/${cheap.store.id}`));
+  });
+
+  it('elegir las fotos de una tienda no cambia de página', async () => {
+    const { user, router } = await open();
+    await user.click(screen.getByRole('button', { name: `Ver las fotos de ${dear.store.name}` }));
+    expect(router.state.location.pathname).toBe(`/producto/${ryzen.id}`);
+  });
+});

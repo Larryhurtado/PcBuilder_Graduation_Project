@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { formatCOPAmount } from '../../shared/lib/format.js';
 import Icon from '../../shared/ui/Icon.jsx';
 import WhatsAppLink from '../../shared/ui/WhatsAppLink.jsx';
@@ -104,12 +105,13 @@ export default function BuildSidebar({
                       {slot.short}
                       {conflict && ' (Conflicto)'}
                     </span>
-                    <span
-                      className="block truncate text-body-sm font-medium text-on-surface"
-                      title={offer.component.displayName}
+                    <Link
+                      to={`/producto/${offer.component.id}`}
+                      className="block truncate text-body-sm font-medium text-on-surface underline-offset-2 hover:underline"
+                      title={`Ver la ficha de ${offer.component.displayName}`}
                     >
                       {offer.component.displayName}
-                    </span>
+                    </Link>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">

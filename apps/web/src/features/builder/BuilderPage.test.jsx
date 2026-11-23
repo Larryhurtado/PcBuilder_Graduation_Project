@@ -398,3 +398,44 @@ describe('Asistente de ensamblaje: fotos de las piezas', () => {
     expect(images.map((img) => img.getAttribute('src'))).toContain(photo);
   });
 });
+
+describe('Asistente de ensamblaje: enlaces a la ficha y a la tienda', () => {
+  const cpu = () => findOffer('AMD Ryzen 5 7600', tecno);
+
+  it('el nombre de la pieza elegida lleva a su ficha', () => {
+    setParts({ cpu: cpu() });
+    renderApp('/armador');
+    const link = within(slot('Procesador')).getByRole('link', { name: 'AMD Ryzen 5 7600' });
+    expect(link).toHaveAttribute('href', `/producto/${cpu().component.id}`);
+  });
+
+  it('la tienda de la pieza lleva a su perfil', () => {
+    setParts({ cpu: cpu() });
+    renderApp('/armador');
+    const link = within(slot('Procesador')).getByRole('link', {
+      name: /TecnoPasarela Cali · Cali/,
+    });
+    expect(link).toHaveAttribute('href', `/tiendas/${cpu().store.id}`);
+  });
+
+  it('cada pieza de "Tu armado" también lleva a su ficha', () => {
+    setParts(compatible());
+    renderApp('/armador');
+    const side = within(screen.getByRole('region', { name: 'Tu armado' }));
+    const link = side.getAllByRole('link', { name: /AMD Ryzen 5 7600/ })[0];
+    expect(link).toHaveAttribute('href', `/producto/${cpu().component.id}`);
+  });
+
+  it('seguir en el Asistente: Cambiar y Quitar siguen funcionando junto al enlace', () => {
+    setParts({ cpu: cpu() });
+    renderApp('/armador');
+    const card = within(slot('Procesador'));
+    expect(card.getByRole('button', { name: 'Cambiar' })).toBeInTheDocument();
+    expect(card.getByRole('button', { name: /Quitar/ })).toBeInTheDocument();
+  });
+
+  it('una ranura vacía no tiene enlaces', () => {
+    renderApp('/armador');
+    expect(within(slot('Procesador')).queryByRole('link')).not.toBeInTheDocument();
+  });
+});

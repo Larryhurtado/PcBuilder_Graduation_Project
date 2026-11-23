@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { formatCOP } from '../../shared/lib/format.js';
 import { specLine } from '../../shared/lib/specs.js';
 import CategoryIcon from '../../shared/ui/CategoryIcon.jsx';
@@ -108,9 +109,13 @@ export default function SlotCard({ slot, offer, slotAnalysis, hint, onPick, onRe
           >
             {slot.number} · {slot.title}
           </span>
-          <span className="truncate rounded bg-surface px-2 py-0.5 text-[11px] text-on-surface-variant">
+          <Link
+            to={`/tiendas/${store.id}`}
+            title={`Ver el perfil de ${store.name}`}
+            className="truncate rounded bg-surface px-2 py-0.5 text-[11px] text-on-surface-variant transition-colors hover:bg-surface-variant hover:text-on-surface hover:underline motion-reduce:transition-none"
+          >
             {store.name} · {store.city}
-          </span>
+          </Link>
         </div>
         <div className="flex gap-space-sm">
           <OfferThumb
@@ -123,7 +128,12 @@ export default function SlotCard({ slot, offer, slotAnalysis, hint, onPick, onRe
               className="line-clamp-2 text-headline-sm text-on-surface"
               title={component.displayName}
             >
-              {component.displayName}
+              <Link
+                to={`/producto/${component.id}`}
+                className="underline decoration-outline-variant decoration-dotted underline-offset-4 transition-colors hover:decoration-primary motion-reduce:transition-none"
+              >
+                {component.displayName}
+              </Link>
             </h3>
             {line && <p className="tnum text-body-sm text-on-surface-variant">{line}</p>}
             <SlotStatus slotAnalysis={slotAnalysis} />
