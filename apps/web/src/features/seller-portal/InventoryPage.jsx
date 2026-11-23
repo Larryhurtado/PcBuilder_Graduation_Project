@@ -422,6 +422,9 @@ export default function InventoryPage() {
                 onSavePrice={(priceCop) =>
                   actions.update.mutateAsync({ id: offer.offerId, body: { priceCop } })
                 }
+                onSaveStock={(stock) =>
+                  actions.update.mutateAsync({ id: offer.offerId, body: { stock } })
+                }
                 onDelete={() => {
                   setDeleteError(null);
                   setDeleting(offer);
