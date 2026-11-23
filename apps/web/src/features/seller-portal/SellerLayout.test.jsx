@@ -92,11 +92,9 @@ describe('Marco del portal del vendedor', () => {
     ).toBeInTheDocument();
   });
 
-  it('las notificaciones están deshabilitadas como "Próximamente"', async () => {
+  it('la campana de notificaciones está activa en el encabezado', async () => {
     await open();
-    expect(
-      topbar().getByRole('button', { name: /Notificaciones \(próximamente\)/ }),
-    ).toBeDisabled();
+    expect(await topbar().findByRole('button', { name: /^Notificaciones/ })).toBeEnabled();
   });
 
   it('el avatar lleva a la cuenta y muestra las iniciales', async () => {

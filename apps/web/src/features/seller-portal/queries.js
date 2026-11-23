@@ -11,8 +11,11 @@ import {
   getAnalyticsSummary,
   getByHour,
   getMyStore,
+  getNotifications,
   getSellerOffers,
   importInventoryCsv,
+  markAllNotificationsRead,
+  markNotificationRead,
   getSupportNumber,
   getTopOffers,
   getVerificationStatus,
@@ -138,7 +141,7 @@ export function useModels(category, brandId) {
 export function usePublishOffer(userId) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ body, photos, onPhoto, original }) => {
+    mutationFn: async ({ body, photos, onPhoto, original, activate = false }) => {
       const keys = [];
       for (const photo of photos) {
         let key = photo.key;
@@ -155,6 +158,9 @@ export function usePublishOffer(userId) {
         keys.push(key);
       }
       if (!original) return createSellerOffer({ ...body, imageKeys: keys });
+      // Un borrador que se publica: primero se guardan los cambios y luego se activa
+      const publishDraft = async (saved) =>
+        activate ? setSellerOfferStatus(saved.offerId, 'active') : saved;
       // Editar: solo se envía lo que cambió; sin cambios no se llama a la API
       const current = [...original.images]
         .sort((a, b) => a.position - b.position)
@@ -163,8 +169,8 @@ export function usePublishOffer(userId) {
       if (keys.length !== current.length || keys.some((key, index) => key !== current[index])) {
         patch.imageKeys = keys;
       }
-      if (Object.keys(patch).length === 0) return original;
-      return updateSellerOffer(original.offerId, patch);
+      if (Object.keys(patch).length === 0) return publishDraft(original);
+      return publishDraft(await updateSellerOffer(original.offerId, patch));
     },
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ['seller', userId, 'offers'] });
@@ -250,4 +256,59 @@ export function useByHour(userId, range) {
     placeholderData: keepPreviousData,
     staleTime: 60_000,
   });
+}
+
+/** Cada cuánto se revisan las notificaciones nuevas mientras el vendedor está en el portal. */
+export const NOTIFICATIONS_REFRESH_MS = 60_000;
+
+/** Notificaciones del vendedor; se renuevan solas cada minuto (sin avisos del navegador). */
+export function useNotifications(userId) {
+  return useQuery({
+    queryKey: ['seller', userId, 'notifications'],
+    queryFn: ({ signal }) => getNotifications({ signal }),
+    enabled: Boolean(userId),
+    refetchInterval: NOTIFICATIONS_REFRESH_MS,
+    staleTime: 30_000,
+  });
+}
+
+/** Marcar una o todas como leídas: se ve de inmediato y se revierte si falla. */
+export function useNotificationActions(userId) {
+  const queryClient = useQueryClient();
+  const key = ['seller', userId, 'notifications'];
+  const optimistic = (change) => async () => {
+    await queryClient.cancelQueries({ queryKey: key });
+    const previous = queryClient.getQueryData(key);
+    if (previous) queryClient.setQueryData(key, change(previous));
+    return { previous };
+  };
+  const rollback = (_error, _variables, context) => {
+    if (context?.previous) queryClient.setQueryData(key, context.previous);
+  };
+  const settle = () => queryClient.invalidateQueries({ queryKey: key });
+
+  const markRead = useMutation({
+    mutationFn: markNotificationRead,
+    onMutate: (id) =>
+      optimistic((data) => {
+        const target = data.items.find((item) => item.id === id);
+        return {
+          items: data.items.map((item) => (item.id === id ? { ...item, read: true } : item)),
+          unreadCount: Math.max(0, data.unreadCount - (target && !target.read ? 1 : 0)),
+        };
+      })(),
+    onError: rollback,
+    onSettled: settle,
+  });
+  const markAll = useMutation({
+    mutationFn: markAllNotificationsRead,
+    onMutate: () =>
+      optimistic((data) => ({
+        items: data.items.map((item) => ({ ...item, read: true })),
+        unreadCount: 0,
+      }))(),
+    onError: rollback,
+    onSettled: settle,
+  });
+  return { markRead, markAll };
 }

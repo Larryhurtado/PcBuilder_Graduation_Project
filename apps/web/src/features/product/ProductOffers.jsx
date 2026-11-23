@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { formatCOP, formatLocation, formatWarranty, initials } from '../../shared/lib/format.js';
+import { formatCOP, formatLocation, formatWarranty } from '../../shared/lib/format.js';
 import ConditionChip from '../../shared/ui/ConditionChip.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
 import OfferThumb from '../../shared/ui/OfferThumb.jsx';
+import StoreAvatar from '../../shared/ui/StoreAvatar.jsx';
 import WhatsAppLink from '../../shared/ui/WhatsAppLink.jsx';
 import { AddToBuildButton } from '../catalog/OfferActions.jsx';
 
@@ -30,12 +31,11 @@ function OfferRow({ offer, best, selected, multiple, onSelect, inBuild, replaces
             {offer.coverImageUrl ? (
               <OfferThumb offer={offer} className="h-14 w-14" />
             ) : (
-              <span
-                aria-hidden="true"
-                className="flex h-14 w-14 items-center justify-center rounded-xl bg-surface text-label-md text-primary"
-              >
-                {initials(store.name)}
-              </span>
+              <StoreAvatar
+                name={store.name}
+                logoUrl={store.logoUrl}
+                className="h-14 w-14 rounded-xl"
+              />
             )}
           </button>
           <div className="min-w-0 space-y-1">

@@ -56,6 +56,7 @@ export const handlers = [
       warrantyMonths: offer.warrantyMonths,
       publishedAt: offer.publishedAt,
       coverImageUrl: offer.coverImageUrl,
+      imagesCount: offer.images?.length ?? (offer.coverImageUrl ? 1 : 0),
       description: offer.description ?? null,
       images:
         offer.images ??
@@ -74,6 +75,7 @@ export const handlers = [
         department: store.department ?? null,
         commercialCenter: store.commercialCenter ?? null,
         whatsappE164: store.whatsappE164 ?? null,
+        logoUrl: store.logoUrl ?? null,
         address: store.address ?? null,
         latitude: null,
         longitude: null,

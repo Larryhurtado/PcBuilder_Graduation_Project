@@ -280,7 +280,7 @@ describe('Publicar: paso 3, fotos', () => {
 });
 
 describe('Publicar: paso 4, resumen y publicación', () => {
-  it('muestra los datos reales, la vista previa y el borrador como "Próximamente"', async () => {
+  it('muestra los datos reales, la vista previa y el botón de guardar borrador', async () => {
     const { user } = await open();
     await toReview(user);
     const summary = main();
@@ -292,7 +292,7 @@ describe('Publicar: paso 4, resumen y publicación', () => {
     );
     expect(preview.getByText(ryzen.displayName)).toBeInTheDocument();
     expect(await preview.findByText('TecnoPasarela Cali')).toBeInTheDocument();
-    expect(summary.getByRole('button', { name: /Guardar borrador/ })).toBeDisabled();
+    expect(summary.getByRole('button', { name: 'Guardar borrador' })).toBeEnabled();
     expect(document.body).not.toHaveTextContent(/impresiones|intenciones de clic/i);
   });
 
@@ -415,5 +415,82 @@ describe('Publicar: negocio sin verificar', () => {
     expect(screen.getByLabelText('Categoría')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Confirmar componente y continuar' })).toBeDisabled();
     expect(main().getByRole('link', { name: /En revisión/ })).toBeInTheDocument();
+  });
+});
+
+describe('Publicar: guardar borrador', () => {
+  // El vendedor de prueba ya tiene este producto nuevo: se publica como usado para no duplicar
+  const toReviewUsed = async (user) => {
+    await toConditions(user);
+    await user.click(screen.getByRole('radio', { name: /Usado/ }));
+    await user.type(screen.getByLabelText('Precio de venta al público (COP)'), '1.100.000');
+    await user.click(screen.getByRole('button', { name: 'Continuar a galería de fotos' }));
+    await stepHeading('Fotografías reales del producto');
+    await user.click(screen.getByRole('button', { name: 'Revisar resumen y publicar' }));
+    await stepHeading('Confirmación de publicación');
+  };
+
+  const capturePost = () => {
+    const calls = [];
+    server.use(
+      http.post(route('/seller/offers'), async ({ request }) => {
+        calls.push(await request.clone().json());
+        return undefined;
+      }),
+    );
+    return calls;
+  };
+
+  it('guarda la oferta como borrador (draft: true), avisa y vuelve al inventario', async () => {
+    const calls = capturePost();
+    const { user, router } = await open();
+    await toReviewUsed(user);
+    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vendedor/inventario'));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ componentId: ryzen.id, priceCop: 1_100_000, draft: true });
+    expect(
+      await screen.findByText(/borrador guardado\. Publícalo cuando quieras desde tu inventario/),
+    ).toBeInTheDocument();
+  });
+
+  it('el borrador aparece en el inventario como "Borrador" y no como activa', async () => {
+    const { user } = await open();
+    await toReviewUsed(user);
+    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    const filter = await screen.findByRole('button', { name: /Borradores/ });
+    await waitFor(() => expect(filter).toHaveTextContent('1'));
+    await user.click(filter);
+    await waitFor(() => {
+      const rows = screen
+        .getAllByRole('listitem')
+        .filter((item) => item.querySelector('[role="switch"]'));
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toHaveTextContent('Borrador');
+      expect(rows[0]).toHaveTextContent(ryzen.displayName);
+    });
+  });
+
+  it('publicar normal sigue enviando la oferta sin draft', async () => {
+    const calls = capturePost();
+    const { user, router } = await open();
+    await toReviewUsed(user);
+    await user.click(screen.getByRole('button', { name: 'Publicar oferta ahora' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vendedor/inventario'));
+    expect(calls[0]).not.toHaveProperty('draft');
+  });
+
+  it('mientras guarda el borrador deshabilita ambos botones y lo dice', async () => {
+    server.use(
+      http.post(route('/seller/offers'), async () => {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        return undefined;
+      }),
+    );
+    const { user } = await open();
+    await toReviewUsed(user);
+    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    expect(await screen.findByRole('button', { name: 'Guardando borrador…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Publicar oferta ahora' })).toBeDisabled();
   });
 });

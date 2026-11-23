@@ -16,6 +16,7 @@ import LogoPicker from './LogoPicker.jsx';
 import { useMyStore, useSupportNumber, useUpdateStore, useVerificationStatus } from './queries.js';
 import {
   TEMPLATE_MAX,
+  parseLowStock,
   draftFromStore,
   identityLocked,
   missingForVerification,
@@ -34,14 +35,6 @@ const SECTIONS = [
   ['seguridad', 'shield', 'Seguridad y accesos'],
 ];
 
-function SoonTag() {
-  return (
-    <span className="rounded bg-surface px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-outline">
-      Próximamente
-    </span>
-  );
-}
-
 function SectionTitle({ id, icon, title, text }) {
   return (
     <div className="flex items-start gap-space-sm">
@@ -54,31 +47,6 @@ function SectionTitle({ id, icon, title, text }) {
         </h2>
         <p className="text-body-sm text-on-surface-variant">{text}</p>
       </div>
-    </div>
-  );
-}
-
-/** Interruptor de una preferencia que todavía no existe: se ve apagado y deshabilitado. */
-function SoonSwitch({ label, text }) {
-  return (
-    <div className="flex items-start justify-between gap-space-sm rounded-2xl bg-surface p-space-md">
-      <div className="space-y-1">
-        <p className="flex flex-wrap items-center gap-2 text-label-md text-on-surface">
-          {label}
-          <SoonTag />
-        </p>
-        <p className="text-body-sm text-on-surface-variant">{text}</p>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked="false"
-        aria-label={`${label} (próximamente)`}
-        disabled
-        className="flex h-6 w-11 shrink-0 cursor-not-allowed items-center rounded-full bg-surface-variant p-0.5 opacity-60"
-      >
-        <span className="h-5 w-5 rounded-full bg-surface" />
-      </button>
     </div>
   );
 }
@@ -98,7 +66,9 @@ function SettingsForm({ store, verification }) {
   const [serverError, setServerError] = useState(null);
 
   const patch = toPatch(draft, store, { lockedIdentity });
-  const dirty = Object.keys(patch).length > 0;
+  // Un umbral escrito mal cuenta como cambio: así se puede enviar y ver qué corregir
+  const dirty =
+    Object.keys(patch).length > 0 || (draft.lowStockOn && parseLowStock(draft.lowStock) === null);
   const missing = missingForVerification(store);
   const view = verification ? describeVerification(verification) : null;
   const style = (error) => `${inputClass} ${error ? badBorder : okBorder}`;
@@ -480,10 +450,52 @@ function SettingsForm({ store, verification }) {
               title="Preferencias de inventario"
               text="Automatizaciones y visibilidad de tu catálogo."
             />
-            <SoonSwitch
-              label="Alertas de bajo stock por WhatsApp"
-              text="Te avisaremos cuando queden pocas unidades de un componente."
-            />
+            <div className="space-y-space-sm rounded-2xl bg-surface p-space-md">
+              <div className="flex items-start justify-between gap-space-sm">
+                <div className="space-y-1">
+                  <p id="aj-bajo-stock" className="text-label-md text-on-surface">
+                    Alertas de bajo stock
+                  </p>
+                  <p className="text-body-sm text-on-surface-variant">
+                    Te avisamos en la campana de notificaciones cuando a una oferta con control de
+                    existencias le queden pocas unidades. Avisa una sola vez, hasta que repongas.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={draft.lowStockOn}
+                  aria-labelledby="aj-bajo-stock"
+                  onClick={() => change({ lowStockOn: !draft.lowStockOn })}
+                  className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors motion-reduce:transition-none ${
+                    draft.lowStockOn ? 'bg-primary-container' : 'bg-surface-variant'
+                  }`}
+                >
+                  <span
+                    className={`h-5 w-5 rounded-full bg-on-surface transition-transform motion-reduce:transition-none ${
+                      draft.lowStockOn ? 'translate-x-5' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+              {draft.lowStockOn && (
+                <Field
+                  id="aj-umbral"
+                  label="Avisarme cuando queden"
+                  error={errors.lowStock}
+                  hint="Unidades o menos (de 1 a 1.000). Con 0 siempre te avisamos."
+                >
+                  <input
+                    id="aj-umbral"
+                    inputMode="numeric"
+                    value={draft.lowStock}
+                    onChange={(event) => change({ lowStock: event.target.value })}
+                    className={`tnum w-32 ${style(errors.lowStock)}`}
+                    {...invalid('aj-umbral', errors.lowStock)}
+                  />
+                </Field>
+              )}
+            </div>
             <div className="flex items-start justify-between gap-space-sm rounded-2xl bg-surface p-space-md">
               <div className="space-y-1">
                 <p id="aj-pausa" className="text-label-md text-on-surface">

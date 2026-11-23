@@ -10,6 +10,7 @@ import Icon from '../../shared/ui/Icon.jsx';
 import NoticeHost from '../../shared/ui/NoticeHost.jsx';
 import OfflineBanner from '../../shared/ui/OfflineBanner.jsx';
 import StoreAvatar from '../../shared/ui/StoreAvatar.jsx';
+import NotificationsBell from './NotificationsBell.jsx';
 import { useMyStore, useVerificationStatus } from './queries.js';
 import { describeVerification, TONES } from './verification.js';
 
@@ -214,15 +215,7 @@ export default function SellerLayout() {
               <Icon name="travel_explore" className="text-[18px]" />
               Directorio público
             </Link>
-            <button
-              type="button"
-              disabled
-              aria-label="Notificaciones (próximamente)"
-              title="Notificaciones: próximamente"
-              className="flex h-11 w-11 cursor-not-allowed items-center justify-center rounded-xl text-outline opacity-60"
-            >
-              <Icon name="notifications" className="text-[20px]" />
-            </button>
+            <NotificationsBell />
             <Link
               to="/cuenta"
               aria-label="Mi cuenta"

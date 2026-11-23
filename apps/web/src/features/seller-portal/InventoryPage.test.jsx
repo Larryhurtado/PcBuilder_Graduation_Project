@@ -185,9 +185,14 @@ describe('Inventario: filtros', () => {
     expect(rows()).toHaveLength(cpus.length);
   });
 
-  it('"Sin stock" está deshabilitado como "Próximamente"', async () => {
+  it('"Sin stock" y "Borradores" son filtros con su conteo', async () => {
     await open();
-    expect(screen.getByRole('button', { name: /Sin stock/ })).toBeDisabled();
+    await loaded();
+    const group = within(screen.getByRole('group', { name: 'Filtrar por estado' }));
+    expect(group.getByRole('button', { name: /Sin stock/ })).toBeEnabled();
+    expect(group.getByRole('button', { name: /Sin stock/ })).toHaveTextContent('0');
+    expect(group.getByRole('button', { name: /Borradores/ })).toBeEnabled();
+    expect(group.getByRole('button', { name: /Borradores/ })).toHaveTextContent('0');
   });
 
   it('si nada coincide ofrece quitar los filtros', async () => {
@@ -618,5 +623,61 @@ describe('Inventario: existencias, SKU y borradores', () => {
     await open();
     await loaded();
     expect(rows()[0]).not.toHaveTextContent(/SKU|en existencias/);
+  });
+});
+
+describe('Inventario: filtros de borradores y sin existencias', () => {
+  const stateGroup = () => within(screen.getByRole('group', { name: 'Filtrar por estado' }));
+  const base = (id, extra) => ({
+    offerId: id,
+    status: 'active',
+    priceCop: first.priceCop,
+    condition: first.condition,
+    warrantyMonths: first.warrantyMonths,
+    description: null,
+    publishedAt: first.publishedAt,
+    updatedAt: first.publishedAt,
+    component: {
+      id: first.component.id,
+      category: first.component.category,
+      brand: first.component.brand,
+      model: first.component.model,
+      displayName: first.component.displayName,
+    },
+    images: [],
+    ...extra,
+  });
+  const ids = [1, 2, 3, 4].map((n) => `c0000000-0000-4000-8000-00000000000${n}`);
+  const listing = () =>
+    server.use(
+      http.get(route('/seller/offers'), () =>
+        HttpResponse.json({
+          items: [
+            base(ids[0]),
+            base(ids[1], { stock: 0, outOfStock: true }),
+            base(ids[2], { status: 'draft' }),
+            base(ids[3], { status: 'paused' }),
+          ],
+        }),
+      ),
+    );
+
+  it('cada filtro cuenta y muestra solo lo suyo', async () => {
+    listing();
+    const { user } = await open();
+    await loaded();
+    expect(stateGroup().getByRole('button', { name: /Todas/ })).toHaveTextContent('4');
+    expect(stateGroup().getByRole('button', { name: /Activas/ })).toHaveTextContent('2');
+    expect(stateGroup().getByRole('button', { name: /Pausadas/ })).toHaveTextContent('1');
+    expect(stateGroup().getByRole('button', { name: /Borradores/ })).toHaveTextContent('1');
+    expect(stateGroup().getByRole('button', { name: /Sin stock/ })).toHaveTextContent('1');
+
+    await user.click(stateGroup().getByRole('button', { name: /Sin stock/ }));
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent('Sin existencias');
+
+    await user.click(stateGroup().getByRole('button', { name: /Borradores/ }));
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent('Borrador');
   });
 });

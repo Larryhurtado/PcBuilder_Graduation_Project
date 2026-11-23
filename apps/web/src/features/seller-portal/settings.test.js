@@ -6,6 +6,7 @@ import {
   hoursPayload,
   identityLocked,
   missingForVerification,
+  parseLowStock,
   toPatch,
   validateDraft,
 } from './settings.js';
@@ -319,5 +320,42 @@ describe('plantilla, contacto y pausa en el borrador', () => {
     const errors = validateDraft(draft, open);
     expect(errors.whatsappTemplate).toMatch(/300/);
     expect(errors.website).toBeDefined();
+  });
+});
+
+describe('bajo stock', () => {
+  it('parseLowStock acepta enteros de 1 a 1000', () => {
+    expect(parseLowStock('5')).toBe(5);
+    expect(parseLowStock(' 1000 ')).toBe(1000);
+    for (const bad of ['', '0', '1001', '-2', '2,5', 'x']) expect(parseLowStock(bad)).toBeNull();
+  });
+
+  it('el borrador lee el umbral guardado y propone 5 si no hay', () => {
+    const on = draftFromStore({ ...store, lowStockThreshold: 12 });
+    expect([on.lowStockOn, on.lowStock]).toEqual([true, '12']);
+    const off = draftFromStore({ ...store, lowStockThreshold: null });
+    expect([off.lowStockOn, off.lowStock]).toEqual([false, '5']);
+    expect(draftFromStore(store).lowStockOn).toBe(false);
+  });
+
+  it('toPatch envía el umbral solo si cambió y null al apagarlo', () => {
+    const saved = { ...store, lowStockThreshold: 8 };
+    expect(toPatch(draftFromStore(saved), saved, open)).toEqual({});
+    const edited = draftFromStore(saved);
+    edited.lowStock = '10';
+    expect(toPatch(edited, saved, open)).toEqual({ lowStockThreshold: 10 });
+    edited.lowStockOn = false;
+    expect(toPatch(edited, saved, open)).toEqual({ lowStockThreshold: null });
+    expect(toPatch(draftFromStore(store), store, open)).toEqual({});
+  });
+
+  it('con la alerta encendida valida el umbral; apagada no', () => {
+    const draft = draftFromStore(store);
+    draft.lowStock = '0';
+    expect(validateDraft(draft, open).lowStock).toBeUndefined();
+    draft.lowStockOn = true;
+    expect(validateDraft(draft, open).lowStock).toMatch(/1 a 1000/);
+    draft.lowStock = '7';
+    expect(validateDraft(draft, open)).toEqual({});
   });
 });

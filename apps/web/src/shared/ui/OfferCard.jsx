@@ -4,6 +4,7 @@ import { specLine, specPills } from '../lib/specs.js';
 import ConditionChip from './ConditionChip.jsx';
 import Icon from './Icon.jsx';
 import OfferImage from './OfferImage.jsx';
+import StoreAvatar from './StoreAvatar.jsx';
 import WhatsAppLink from './WhatsAppLink.jsx';
 
 const place = ({ city, commercialCenter }) => [city, commercialCenter].filter(Boolean).join(' • ');
@@ -29,6 +30,16 @@ export default function OfferCard({ offer, favorite = null, actions = null }) {
     <article className="relative flex h-full flex-col gap-space-md rounded-2xl bg-surface-container p-space-md">
       <OfferImage offer={offer} className="aspect-4/3 w-full" iconClassName="h-20 w-20">
         <ConditionChip condition={offer.condition} className="absolute left-2 top-2" />
+        {offer.coverImageUrl && offer.imagesCount > 1 && (
+          <span
+            title={`Esta oferta tiene ${offer.imagesCount} fotos`}
+            className="tnum absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-surface-container/90 px-2 py-0.5 text-[11px] font-medium text-on-surface"
+          >
+            <Icon name="photo_library" className="text-[14px]" />
+            {offer.imagesCount}
+            <span className="sr-only"> fotos</span>
+          </span>
+        )}
       </OfferImage>
 
       <div className="flex min-w-0 flex-1 flex-col gap-space-xs">
@@ -66,7 +77,11 @@ export default function OfferCard({ offer, favorite = null, actions = null }) {
 
         <div className="space-y-0.5 text-body-sm">
           <p className="flex items-center gap-1.5 text-on-surface">
-            <Icon name="storefront" className="text-[16px] text-tertiary" />
+            {store.logoUrl ? (
+              <StoreAvatar name={store.name} logoUrl={store.logoUrl} className="h-5 w-5 rounded" />
+            ) : (
+              <Icon name="storefront" className="text-[16px] text-tertiary" />
+            )}
             <span className="truncate font-medium">{store.name}</span>
           </p>
           <p className="flex items-center gap-1.5 text-outline">

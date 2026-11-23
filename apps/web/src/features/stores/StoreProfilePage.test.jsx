@@ -309,9 +309,9 @@ describe('Perfil de tienda: horario, contacto y logo', () => {
     await open();
     const card = within(await screen.findByLabelText('Horario de atención'));
     expect(card.getByText('Lunes')).toBeInTheDocument();
-    expect(card.getByText('09:00 – 18:00')).toBeInTheDocument();
-    expect(card.getByText('10:00 – 14:00')).toBeInTheDocument();
-    expect(card.getByText('Cerrado')).toBeInTheDocument();
+    expect(card.getAllByText('09:00 – 18:00').length).toBeGreaterThan(0);
+    expect(card.getAllByText('10:00 – 14:00').length).toBeGreaterThan(0);
+    expect(card.getAllByText('Cerrado').length).toBeGreaterThan(0);
     expect(card.queryByText('Martes')).not.toBeInTheDocument();
     expect(card.getByText('Festivos cerrado')).toBeInTheDocument();
   });

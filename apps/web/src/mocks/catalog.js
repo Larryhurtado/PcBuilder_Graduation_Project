@@ -155,8 +155,14 @@ const sorters = {
   price_desc: (a, b) => b.priceCop - a.priceCop || b.offerId.localeCompare(a.offerId),
 };
 
-/** Forma de un listado: sin especificaciones, `images` ni `description` (solo van en GET /offers/{id}). */
-const listShape = ({ images: _images, description: _description, ...offer }) => offer;
+/**
+ * Forma de un listado: sin especificaciones, `images` ni `description` (solo van en GET /offers/{id}),
+ * y con `imagesCount`, el total de fotos (la portada cuenta como una si no hay lista).
+ */
+const listShape = ({ images, description: _description, ...offer }) => ({
+  ...offer,
+  imagesCount: images?.length ?? (offer.coverImageUrl ? 1 : 0),
+});
 const withoutSpecs = ({ component: { specs: _specs, ...component }, ...offer }) =>
   listShape({ ...offer, component });
 

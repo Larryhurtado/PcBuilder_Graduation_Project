@@ -250,3 +250,28 @@ describe('Ficha: notas del vendedor', () => {
     expect(screen.queryByRole('region', { name: 'Notas del vendedor' })).toBeNull();
   });
 });
+
+describe('Ficha: logo de la tienda en la lista de ofertas', () => {
+  it('la tienda con logo lo muestra y la que no, sus iniciales', async () => {
+    const before = cheap.store.logoUrl;
+    cheap.store.logoUrl = 'https://example.test/logo-barata.png';
+    restore.push(() => {
+      cheap.store.logoUrl = before;
+    });
+    await open();
+    const list = await screen.findByRole('region', { name: /Ofertas verificadas/ });
+    const buttons = within(list).getAllByRole('button', { name: /^Ver las fotos de/ });
+    const mine = buttons.find((button) =>
+      button.getAttribute('aria-label').includes(cheap.store.name),
+    );
+    const other = buttons.find((button) =>
+      button.getAttribute('aria-label').includes(dear.store.name),
+    );
+    expect(mine.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://example.test/logo-barata.png',
+    );
+    expect(other.querySelector('img')).toBeNull();
+    expect(other.textContent.trim().length).toBeGreaterThan(0);
+  });
+});

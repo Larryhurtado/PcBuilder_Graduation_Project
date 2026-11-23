@@ -24,6 +24,9 @@ const error = (status, code, message) =>
 
 const [, demoSeller] = demoUsers;
 
+/** Número de soporte de ejemplo (no es real). */
+export const MOCK_SUPPORT_NUMBER = '+573000000000';
+
 /** El comercio de la cuenta de vendedor de demostración: TecnoPasarela Cali, ya verificado. */
 function seed() {
   const [tecnoPasarela] = dataStores;
@@ -56,9 +59,49 @@ function seed() {
 /** Comercios por id de usuario: el de demostración y los que se crean al convertirse. */
 let stores = seed();
 
+const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+/** Notificaciones de ejemplo del vendedor de demostración (la campana). */
+function seedNotifications() {
+  const [one, two] = ownOffers(demoSeller.id);
+  return {
+    [demoSeller.id]: [
+      {
+        id: 'e0000000-0000-4000-8000-000000000001',
+        kind: 'offer_low_stock',
+        title: `Poco stock: ${one.component.displayName}`,
+        body: 'Quedan 3 unidades. Repón existencias para no perder ventas.',
+        data: { offerId: one.offerId, stock: 3 },
+        createdAt: minutesAgo(12),
+        read: false,
+      },
+      {
+        id: 'e0000000-0000-4000-8000-000000000002',
+        kind: 'offer_out_of_stock',
+        title: `Agotada: ${two.component.displayName}`,
+        body: 'Las existencias llegaron a 0, así que la oferta se ocultó del catálogo. Actualiza el stock para volver a mostrarla.',
+        data: { offerId: two.offerId },
+        createdAt: minutesAgo(60 * 5),
+        read: false,
+      },
+      {
+        id: 'e0000000-0000-4000-8000-000000000003',
+        kind: 'store_approved',
+        title: 'Tu tienda fue aprobada',
+        body: 'Ya puedes publicar ofertas en el catálogo.',
+        data: { storeId: dataStores[0].id },
+        createdAt: minutesAgo(60 * 24 * 3),
+        read: true,
+      },
+    ],
+  };
+}
+let notifications = seedNotifications();
+
 /** Vuelve al comercio de demostración y quita los creados durante la prueba. */
 export function resetMockSeller() {
   stores = seed();
+  notifications = seedNotifications();
   resetMockSellerOffers();
 }
 
@@ -173,8 +216,47 @@ export const sellerHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // Número de soporte de la plataforma: el simulado no tiene uno configurado
-  http.get(api('/support'), () => HttpResponse.json({ whatsappE164: null })),
+  // La campana: lista con contador de no leídas, y marcar una o todas como leídas
+  http.get(api('/seller/notifications'), ({ request }) => {
+    const guard = sellerGuard(request);
+    if (guard.response) return guard.response;
+    const params = new URL(request.url).searchParams;
+    const limit = Math.min(Number(params.get('limit')) || 20, 50);
+    const own = notifications[guard.user.id] ?? [];
+    const visible = params.get('unread') === 'true' ? own.filter((item) => !item.read) : own;
+    return HttpResponse.json({
+      items: [...visible].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit),
+      unreadCount: own.filter((item) => !item.read).length,
+    });
+  }),
+  http.post(api('/seller/notifications/read-all'), ({ request }) => {
+    const guard = sellerGuard(request);
+    if (guard.response) return guard.response;
+    notifications = {
+      ...notifications,
+      [guard.user.id]: (notifications[guard.user.id] ?? []).map((item) => ({
+        ...item,
+        read: true,
+      })),
+    };
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(api('/seller/notifications/:id/read'), ({ params, request }) => {
+    const guard = sellerGuard(request);
+    if (guard.response) return guard.response;
+    const own = notifications[guard.user.id] ?? [];
+    if (!own.some((item) => item.id === params.id)) {
+      return error(404, 'NOT_FOUND', 'No se encontró lo que buscas.');
+    }
+    notifications = {
+      ...notifications,
+      [guard.user.id]: own.map((item) => (item.id === params.id ? { ...item, read: true } : item)),
+    };
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // Número de soporte de la plataforma: uno de ejemplo, hasta que haya el oficial
+  http.get(api('/support'), () => HttpResponse.json({ whatsappE164: MOCK_SUPPORT_NUMBER })),
 
   http.get(api('/seller/store'), ({ request }) => {
     const guard = sellerGuard(request);

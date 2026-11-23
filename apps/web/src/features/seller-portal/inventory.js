@@ -7,16 +7,22 @@ const norm = (text) =>
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '');
 
+/** Una oferta activa cuyas existencias llegaron a 0: sigue activa pero no se ve en el catálogo. */
+export const isOutOfStock = (offer) => offer.status === 'active' && offer.outOfStock === true;
+
 /**
  * Filtra las ofertas del vendedor por texto (nombre, marca o modelo, sin importar tildes ni
  * mayúsculas), estado y categoría. Quien filtra recibe el resultado en el orden en que llegó.
  * @param {any[]} offers
- * @param {{ q?: string, status?: 'active' | 'paused' | '', category?: string }} filters
+ * @param {{ q?: string, status?: 'active' | 'paused' | 'draft' | 'out' | '', category?: string }} filters
+ * `out` son las activas que se quedaron sin existencias (ocultas del catálogo).
  */
 export function filterOffers(offers, { q = '', status = '', category = '' } = {}) {
   const needle = norm(q.trim());
   return offers.filter((offer) => {
-    if (status && offer.status !== status) return false;
+    if (status === 'out') {
+      if (!isOutOfStock(offer)) return false;
+    } else if (status && offer.status !== status) return false;
     if (category && offer.component.category !== category) return false;
     if (!needle) return true;
     const { displayName, brand, model } = offer.component;
@@ -24,13 +30,18 @@ export function filterOffers(offers, { q = '', status = '', category = '' } = {}
   });
 }
 
-/** Cifras del inventario: cuántas activas y pausadas, y el precio promedio y el rango de las activas. */
+/**
+ * Cifras del inventario: cuántas activas, pausadas, en borrador y sin existencias, y el precio
+ * promedio y el rango de las activas.
+ */
 export function summarize(offers) {
   const active = offers.filter((offer) => offer.status === 'active');
   const prices = active.map((offer) => offer.priceCop);
   return {
     active: active.length,
-    paused: offers.length - active.length,
+    paused: offers.filter((offer) => offer.status === 'paused').length,
+    draft: offers.filter((offer) => offer.status === 'draft').length,
+    outOfStock: offers.filter(isOutOfStock).length,
     averagePrice: prices.length
       ? Math.round(prices.reduce((sum, price) => sum + price, 0) / prices.length)
       : null,

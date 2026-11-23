@@ -191,3 +191,47 @@ describe('OfferCard: estructura y diseño', () => {
     expect(container.firstElementChild.firstElementChild.className).toContain('aspect-4/3');
   });
 });
+
+describe('OfferCard: cantidad de fotos y logo de la tienda', () => {
+  const withPhotos = (imagesCount, cover = 'https://example.test/a.jpg') => ({
+    ...ryzen,
+    coverImageUrl: cover,
+    imagesCount,
+  });
+
+  it('con varias fotos muestra cuántas hay sobre la foto', () => {
+    renderWithProviders(<OfferCard offer={withPhotos(4)} />);
+    const badge = screen.getByTitle('Esta oferta tiene 4 fotos');
+    expect(badge).toHaveTextContent('4');
+    expect(badge).toHaveTextContent('fotos');
+  });
+
+  it('con una sola foto, sin foto o sin el dato no muestra nada', () => {
+    const cases = [
+      withPhotos(1),
+      withPhotos(0, null),
+      { ...ryzen, coverImageUrl: 'https://example.test/a.jpg' },
+      // Sin portada no hay dónde poner la etiqueta, aunque el contador diga que hay fotos
+      withPhotos(3, null),
+    ];
+    for (const offer of cases) {
+      const { unmount } = renderWithProviders(<OfferCard offer={offer} />);
+      expect(screen.queryByTitle(/Esta oferta tiene/)).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('con logo muestra el logo de la tienda junto a su nombre', () => {
+    const offer = { ...ryzen, store: { ...ryzen.store, logoUrl: 'https://example.test/logo.png' } };
+    const { container } = renderWithProviders(<OfferCard offer={offer} />);
+    const logo = container.querySelector('img[src="https://example.test/logo.png"]');
+    expect(logo).not.toBeNull();
+    expect(logo.closest('p')).toHaveTextContent('TecnoPasarela Cali');
+  });
+
+  it('sin logo conserva el icono de tienda', () => {
+    const { container } = renderWithProviders(<OfferCard offer={ryzen} />);
+    expect(container.querySelector('img[src*="logo"]')).toBeNull();
+    expect(screen.getByText('TecnoPasarela Cali').previousElementSibling).not.toBeNull();
+  });
+});
