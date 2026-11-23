@@ -21,6 +21,18 @@ function locationOf(store) {
 }
 
 export const TEMPLATE_MAX = 300;
+export const LOW_STOCK_MIN = 1;
+export const LOW_STOCK_MAX = 1000;
+/** Umbral sugerido al activar la alerta de bajo stock. */
+export const LOW_STOCK_DEFAULT = 5;
+
+/** Umbral de bajo stock como entero de 1 a 1000, o null si el texto no sirve. */
+export function parseLowStock(text) {
+  const clean = String(text).trim();
+  if (!/^\d+$/.test(clean)) return null;
+  const value = Number(clean);
+  return value >= LOW_STOCK_MIN && value <= LOW_STOCK_MAX ? value : null;
+}
 const DEFAULT_OPEN = '09:00';
 const DEFAULT_CLOSE = '18:00';
 
@@ -90,6 +102,8 @@ export function draftFromStore(store) {
     contactEmail: store.contactEmail ?? '',
     website: store.website ?? '',
     catalogPaused: store.catalogPaused === true,
+    lowStockOn: store.lowStockThreshold != null,
+    lowStock: String(store.lowStockThreshold ?? LOW_STOCK_DEFAULT),
     hours: hoursDraft(store.openingHours),
   };
 }
@@ -156,6 +170,10 @@ export function validateDraft(draft, { lockedIdentity }) {
       .join(', ')}. No reconozco: ${unknownMarkers(template)
       .map((name) => `{${name}}`)
       .join(', ')}`;
+  }
+
+  if (draft.lowStockOn && parseLowStock(draft.lowStock) === null) {
+    errors.lowStock = `Un número entero de ${LOW_STOCK_MIN} a ${LOW_STOCK_MAX}`;
   }
 
   const email = clean(draft.contactEmail);
@@ -231,6 +249,13 @@ export function toPatch(draft, store, { lockedIdentity }) {
   if (website !== (store.website ?? null)) patch.website = website;
   if (draft.catalogPaused !== (store.catalogPaused === true))
     patch.catalogPaused = draft.catalogPaused;
+  const threshold = draft.lowStockOn ? parseLowStock(draft.lowStock) : null;
+  if (
+    threshold !== (store.lowStockThreshold ?? null) &&
+    (!draft.lowStockOn || threshold !== null)
+  ) {
+    patch.lowStockThreshold = threshold;
+  }
   if (!sameHours(draft.hours, hoursDraft(store.openingHours))) {
     patch.openingHours = hoursPayload(draft.hours);
   }

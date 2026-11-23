@@ -30,6 +30,8 @@ const STATUS_FILTERS = [
   ['', 'Todas'],
   ['active', 'Activas'],
   ['paused', 'Pausadas'],
+  ['draft', 'Borradores'],
+  ['out', 'Sin stock'],
 ];
 
 function EmptyState({ onClear, hasOffers }) {
@@ -193,7 +195,13 @@ export default function InventoryPage() {
     });
   };
 
-  const counts = { '': offers.length, active: stats.active, paused: stats.paused };
+  const counts = {
+    '': offers.length,
+    active: stats.active,
+    paused: stats.paused,
+    draft: stats.draft,
+    out: stats.outOfStock,
+  };
 
   return (
     <div className="mx-auto w-full max-w-[85rem] space-y-space-lg p-space-md lg:p-space-lg">
@@ -358,15 +366,6 @@ export default function InventoryPage() {
               <span className="tnum text-label-sm opacity-80">{counts[value]}</span>
             </button>
           ))}
-          <button
-            type="button"
-            disabled
-            title="Próximamente"
-            className="flex min-h-11 cursor-not-allowed items-center gap-1.5 rounded-full bg-surface px-4 text-label-md text-on-surface-variant opacity-60"
-          >
-            Sin stock
-            <span className="text-[10px] font-medium uppercase tracking-wider">Próximamente</span>
-          </button>
         </div>
       </section>
 

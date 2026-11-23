@@ -2,6 +2,7 @@ import {
   analyticsSummarySchema,
   byHourResponseSchema,
   importResponseSchema,
+  notificationsResponseSchema,
   presignResponseSchema,
   sellerOfferResponseSchema,
   sellerOffersResponseSchema,
@@ -140,4 +141,21 @@ export async function getByHour({ from, to, signal }) {
   return byHourResponseSchema.parse(
     await apiFetch('/seller/analytics/by-hour', { query: { from, to }, signal }),
   ).hours;
+}
+
+/** Notificaciones del vendedor, de la más reciente a la más antigua (GET /seller/notifications). */
+export async function getNotifications({ limit = 20, signal } = {}) {
+  return notificationsResponseSchema.parse(
+    await apiFetch('/seller/notifications', { query: { limit }, signal }),
+  );
+}
+
+/** Marca una notificación como leída (POST /seller/notifications/{id}/read). */
+export async function markNotificationRead(id) {
+  await apiFetch(`/seller/notifications/${id}/read`, { method: 'POST' });
+}
+
+/** Marca todas como leídas (POST /seller/notifications/read-all). */
+export async function markAllNotificationsRead() {
+  await apiFetch('/seller/notifications/read-all', { method: 'POST' });
 }

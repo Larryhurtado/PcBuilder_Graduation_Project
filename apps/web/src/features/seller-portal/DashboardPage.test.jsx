@@ -313,6 +313,7 @@ describe('Dashboard: tarjetas laterales', () => {
   });
 
   it('el WhatsApp de soporte sigue deshabilitado sin número y se activa con uno', async () => {
+    server.use(http.get(route('/support'), () => HttpResponse.json({ whatsappE164: null })));
     await open();
     expect(screen.getByRole('button', { name: /WhatsApp de soporte/ })).toBeDisabled();
   });

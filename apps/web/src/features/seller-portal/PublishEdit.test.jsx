@@ -305,3 +305,78 @@ describe('Publicar: existencias y SKU al editar', () => {
     expect(calls[0]).toEqual({ stock: null });
   });
 });
+
+describe('Publicar: editar un borrador', () => {
+  const asDraft = () =>
+    server.use(
+      http.get(route('/seller/offers'), () =>
+        HttpResponse.json({ items: [{ ...stored(), status: 'draft' }] }),
+      ),
+    );
+  const captureVisibility = () => {
+    const calls = [];
+    server.use(
+      http.patch(route('/seller/offers/:id/visibility'), async ({ request }) => {
+        calls.push(await request.clone().json());
+        return HttpResponse.json({ offer: { ...stored(), status: 'active' } });
+      }),
+    );
+    return calls;
+  };
+
+  it('ofrece guardar el borrador o publicarlo, y no el "Guardar cambios" de una oferta publicada', async () => {
+    asDraft();
+    const { user } = await openEdit();
+    await toReview(user);
+    expect(screen.getByRole('button', { name: 'Guardar borrador' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Publicar oferta ahora' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Guardar cambios' })).not.toBeInTheDocument();
+  });
+
+  it('una oferta ya publicada no ofrece guardar borrador', async () => {
+    withImages();
+    const { user } = await openEdit();
+    await toReview(user);
+    expect(screen.queryByRole('button', { name: 'Guardar borrador' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeInTheDocument();
+  });
+
+  it('"Guardar borrador" guarda los cambios y NO activa la oferta', async () => {
+    asDraft();
+    const patches = capturePatch();
+    const visibility = captureVisibility();
+    const { user, router } = await openEdit();
+    await setPrice(user, '800000');
+    await toReview(user);
+    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await goesToInventory(router);
+    expect(patches).toEqual([{ priceCop: 800_000 }]);
+    expect(visibility).toHaveLength(0);
+  });
+
+  it('"Publicar oferta ahora" guarda los cambios y luego la activa', async () => {
+    asDraft();
+    const patches = capturePatch();
+    const visibility = captureVisibility();
+    const { user, router } = await openEdit();
+    await setPrice(user, '800000');
+    await toReview(user);
+    await user.click(screen.getByRole('button', { name: 'Publicar oferta ahora' }));
+    await goesToInventory(router);
+    expect(patches).toEqual([{ priceCop: 800_000 }]);
+    expect(visibility).toEqual([{ status: 'active' }]);
+    expect(await screen.findByText(/se publicó en tu inventario/)).toBeInTheDocument();
+  });
+
+  it('publicar un borrador sin cambios solo lo activa', async () => {
+    asDraft();
+    const patches = capturePatch();
+    const visibility = captureVisibility();
+    const { user, router } = await openEdit();
+    await toReview(user);
+    await user.click(screen.getByRole('button', { name: 'Publicar oferta ahora' }));
+    await goesToInventory(router);
+    expect(patches).toHaveLength(0);
+    expect(visibility).toEqual([{ status: 'active' }]);
+  });
+});

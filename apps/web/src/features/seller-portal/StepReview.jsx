@@ -3,7 +3,6 @@ import { ApiError, getErrorMessage } from '../../shared/api/client.js';
 import { formatCOP, formatWarranty } from '../../shared/lib/format.js';
 import { categoryLabels, specLine } from '../../shared/lib/specs.js';
 import CategoryIcon from '../../shared/ui/CategoryIcon.jsx';
-import ComingSoonButton from '../../shared/ui/ComingSoonButton.jsx';
 import ConditionChip from '../../shared/ui/ConditionChip.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
 import { StepActions } from './PublishFields.jsx';
@@ -59,6 +58,9 @@ export default function StepReview({
   publishing,
   error,
   onPublish,
+  onSaveDraft,
+  mode = 'publish',
+  isDraft = false,
   onBack,
   onEdit,
   editing = false,
@@ -141,12 +143,16 @@ export default function StepReview({
 
       <StepActions onBack={onBack} backLabel="Volver a fotos">
         <div className="flex flex-col gap-space-sm sm:flex-row">
-          {!editing && (
-            <ComingSoonButton
-              icon="save"
-              label="Guardar borrador"
-              className="h-12 border border-outline-variant px-5 text-on-surface"
-            />
+          {(!editing || isDraft) && (
+            <button
+              type="button"
+              disabled={publishing}
+              onClick={onSaveDraft}
+              className="flex h-12 items-center justify-center gap-2 rounded-xl border border-outline-variant px-5 text-label-md text-on-surface transition-colors hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Icon name="save" className="text-[18px]" />
+              {publishing && mode === 'draft' ? 'Guardando borrador…' : 'Guardar borrador'}
+            </button>
           )}
           <button
             type="button"
@@ -161,12 +167,12 @@ export default function StepReview({
             onClick={onPublish}
             className="flex h-12 items-center justify-center gap-2 rounded-xl bg-primary-container px-6 text-label-md text-on-primary-container transition-colors hover:bg-primary-container/90 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Icon name={editing ? 'save' : 'rocket_launch'} className="text-[18px]" />
-            {editing
+            <Icon name={editing && !isDraft ? 'save' : 'rocket_launch'} className="text-[18px]" />
+            {editing && !isDraft
               ? publishing
                 ? 'Guardando…'
                 : 'Guardar cambios'
-              : publishing
+              : publishing && mode === 'publish'
                 ? 'Publicando…'
                 : 'Publicar oferta ahora'}
           </button>

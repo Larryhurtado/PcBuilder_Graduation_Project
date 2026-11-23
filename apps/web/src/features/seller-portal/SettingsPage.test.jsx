@@ -89,14 +89,8 @@ describe('Ajustes de tienda: pantalla', () => {
     );
   });
 
-  it('lo que aún no existe sigue deshabilitado como "Próximamente"', async () => {
-    await open();
-    expect(
-      screen.getByRole('switch', { name: /Alertas de bajo stock.*próximamente/i }),
-    ).toBeDisabled();
-  });
-
   it('sin número de soporte configurado, "Contactar" está deshabilitado', async () => {
+    server.use(http.get(route('/support'), () => HttpResponse.json({ whatsappE164: null })));
     await open();
     expect(screen.getByRole('button', { name: 'Contactar' })).toBeDisabled();
   });
@@ -577,5 +571,55 @@ describe('Ajustes de tienda: logo', () => {
     const { user } = await open();
     await user.upload(picker(), png());
     expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+});
+
+describe('Ajustes de tienda: alertas de bajo stock', () => {
+  const toggle = () => screen.getByRole('switch', { name: 'Alertas de bajo stock' });
+
+  it('empieza apagada y al encenderla ofrece el umbral sugerido', async () => {
+    const { user } = await open();
+    expect(toggle()).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByLabelText('Avisarme cuando queden')).not.toBeInTheDocument();
+    await user.click(toggle());
+    expect(screen.getByLabelText('Avisarme cuando queden')).toHaveValue('5');
+  });
+
+  it('guarda el umbral con lowStockThreshold y apagar la alerta lo quita (null)', async () => {
+    const calls = capturePatch();
+    const { user } = await open();
+    await user.click(toggle());
+    await user.clear(screen.getByLabelText('Avisarme cuando queden'));
+    await user.type(screen.getByLabelText('Avisarme cuando queden'), '3');
+    await user.click(saveButtons()[0]);
+    await screen.findByText('Cambios guardados.');
+    expect(calls[0]).toEqual({ lowStockThreshold: 3 });
+    await user.click(toggle());
+    await user.click(saveButtons()[0]);
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]).toEqual({ lowStockThreshold: null });
+  });
+
+  it('rechaza un umbral fuera de 1 a 1000 sin llamar a la API', async () => {
+    const calls = capturePatch();
+    const { user } = await open();
+    await user.click(toggle());
+    await user.clear(screen.getByLabelText('Avisarme cuando queden'));
+    await user.type(screen.getByLabelText('Avisarme cuando queden'), '0');
+    await user.click(saveButtons()[0]);
+    expect(await screen.findByText(/Un número entero de 1 a 1000/)).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('un umbral ya guardado se carga encendido', async () => {
+    const { user, unmount } = await open();
+    await user.click(toggle());
+    await user.click(saveButtons()[0]);
+    await screen.findByText('Cambios guardados.');
+    unmount();
+    await open();
+    expect(toggle()).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByLabelText('Avisarme cuando queden')).toHaveValue('5');
+    expect(screen.getByText('No hay cambios por guardar.')).toBeInTheDocument();
   });
 });

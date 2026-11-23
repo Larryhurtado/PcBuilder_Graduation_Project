@@ -158,20 +158,29 @@ function PublishWizard({ offer }) {
   const updatePhoto = (id, patch) =>
     setPhotos((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
 
-  const submit = () => {
+  // Editar un borrador: se puede seguir guardando como borrador o publicarlo
+  const editingDraft = editing && offer.status === 'draft';
+  const [mode, setMode] = useState('publish');
+
+  const submit = (nextMode = 'publish') => {
+    setMode(nextMode);
+    const asDraft = nextMode === 'draft';
+    const body = editing ? toEditBody(draft, offer) : toOfferBody(draft);
     publish.mutate(
       {
-        body: editing ? toEditBody(draft, offer) : toOfferBody(draft),
+        body: !editing && asDraft ? { ...body, draft: true } : body,
         photos,
         onPhoto: updatePhoto,
         original: offer,
+        activate: editingDraft && !asDraft,
       },
       {
         onSuccess: (saved) => {
+          const name = saved.component.displayName;
           notify({
-            message: `${saved.component.displayName} ${
-              editing ? 'se actualizó.' : 'se publicó en tu inventario.'
-            }`,
+            message: asDraft
+              ? `${name}: borrador guardado. Publícalo cuando quieras desde tu inventario.`
+              : `${name} ${editing && !editingDraft ? 'se actualizó.' : 'se publicó en tu inventario.'}`,
           });
           navigate('/vendedor/inventario');
         },
@@ -347,7 +356,10 @@ function PublishWizard({ offer }) {
               storeName={store.data?.tradeName ?? 'Tu negocio'}
               publishing={publish.isPending}
               error={publish.error}
-              onPublish={submit}
+              onPublish={() => submit('publish')}
+              onSaveDraft={() => submit('draft')}
+              mode={mode}
+              isDraft={editingDraft}
               onBack={back}
               onEdit={() => goTo(editing ? 1 : 0)}
               editing={editing}
