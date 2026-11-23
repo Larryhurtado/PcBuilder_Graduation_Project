@@ -5,6 +5,7 @@ import ConditionChip from '../../shared/ui/ConditionChip.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
 import OfferThumb from '../../shared/ui/OfferThumb.jsx';
 import PriceCell from './PriceCell.jsx';
+import StockCell from './StockCell.jsx';
 
 /** Columnas de la tabla en pantallas grandes; en el celular cada oferta es una tarjeta. */
 export const COLUMNS = 'lg:grid-cols-[minmax(0,3fr)_5.5rem_14rem_7rem_9.5rem_6rem]';
@@ -21,7 +22,7 @@ function Label({ children }) {
  * Una oferta del inventario: componente, condición, precio con edición rápida, garantía, interruptor
  * de visibilidad y acciones. `canEdit` es falso mientras el negocio no esté verificado: la API no
  * deja editar ni pausar, pero sí eliminar.
- * @param {{ offer: any, canEdit: boolean, togglePending: boolean, onToggle: () => void, onSavePrice: (price: number) => Promise<unknown>, onDelete: () => void }} props
+ * @param {{ offer: any, canEdit: boolean, togglePending: boolean, onToggle: () => void, onSavePrice: (price: number) => Promise<unknown>, onSaveStock: (stock: number | null) => Promise<unknown>, onDelete: () => void }} props
  */
 export default function OfferRow({
   offer,
@@ -29,6 +30,7 @@ export default function OfferRow({
   togglePending,
   onToggle,
   onSavePrice,
+  onSaveStock,
   onDelete,
 }) {
   const { component } = offer;
@@ -54,16 +56,8 @@ export default function OfferRow({
             </span>
             {categoryLabels[component.category] ?? component.category}
           </p>
-          {(offer.sku || (offer.stock != null && !outOfStock)) && (
-            <p className="tnum text-body-sm text-outline">
-              {[
-                offer.sku ? `SKU ${offer.sku}` : null,
-                offer.stock != null && !outOfStock ? `${offer.stock} en existencias` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-          )}
+          {offer.sku && <p className="tnum text-body-sm text-outline">SKU {offer.sku}</p>}
+          <StockCell offer={offer} canEdit={canEdit} onSave={onSaveStock} />
         </div>
       </div>
 

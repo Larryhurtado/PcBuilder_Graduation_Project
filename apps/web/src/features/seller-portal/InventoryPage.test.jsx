@@ -597,7 +597,10 @@ describe('Inventario: existencias, SKU y borradores', () => {
     listing(base(ids[0], { sku: 'RYZ-76', stock: 4, outOfStock: false }));
     await open();
     await loaded();
-    expect(rows()[0]).toHaveTextContent('SKU RYZ-76 · 4 en existencias');
+    expect(rows()[0]).toHaveTextContent('SKU RYZ-76');
+    expect(
+      within(rows()[0]).getByRole('button', { name: /Existencias de .*: 4. Cambiar/ }),
+    ).toBeInTheDocument();
     expect(rows()[0]).toHaveTextContent('Visible');
   });
 
@@ -607,7 +610,9 @@ describe('Inventario: existencias, SKU y borradores', () => {
     await loaded();
     expect(rows()[0]).toHaveTextContent('Sin existencias');
     expect(rows()[0]).not.toHaveTextContent('Visible');
-    expect(rows()[0]).not.toHaveTextContent('0 en existencias');
+    expect(
+      within(rows()[0]).getByRole('button', { name: /Existencias de .*: 0. Cambiar/ }),
+    ).toBeInTheDocument();
   });
 
   it('un borrador se ve como borrador, no como pausado', async () => {
