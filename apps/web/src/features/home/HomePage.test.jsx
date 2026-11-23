@@ -126,3 +126,15 @@ describe('Inicio', () => {
     expect(await screen.findByText(/Todavía no hay ofertas publicadas/)).toBeInTheDocument();
   });
 });
+
+describe('Inicio: beneficios del encabezado', () => {
+  it('no muestra códigos internos de reglas y destaca el beneficio de comparar precios', async () => {
+    renderApp('/');
+    expect(
+      await screen.findByText('Compara precios de varias tiendas en un solo lugar'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Precios en COP publicados por cada tienda')).toBeInTheDocument();
+    expect(screen.getByText('Contacto directo con la tienda por WhatsApp')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/RC-\d/);
+  });
+});

@@ -82,7 +82,13 @@ export default function OfferCard({ offer, favorite = null, actions = null }) {
             ) : (
               <Icon name="storefront" className="text-[16px] text-tertiary" />
             )}
-            <span className="truncate font-medium">{store.name}</span>
+            <Link
+              to={`/tiendas/${store.id}`}
+              title={`Ver el perfil de ${store.name}`}
+              className="relative z-10 truncate font-medium underline-offset-2 hover:text-primary hover:underline"
+            >
+              {store.name}
+            </Link>
           </p>
           <p className="flex items-center gap-1.5 text-outline">
             <Icon name="location_on" className="text-[16px]" />

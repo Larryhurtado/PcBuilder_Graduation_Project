@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { formatCOPAmount } from '../../shared/lib/format.js';
 import Icon from '../../shared/ui/Icon.jsx';
 import WhatsAppLink from '../../shared/ui/WhatsAppLink.jsx';
@@ -104,12 +105,13 @@ export default function BuildSidebar({
                       {slot.short}
                       {conflict && ' (Conflicto)'}
                     </span>
-                    <span
-                      className="block truncate text-body-sm font-medium text-on-surface"
-                      title={offer.component.displayName}
+                    <Link
+                      to={`/producto/${offer.component.id}`}
+                      className="block truncate text-body-sm font-medium text-on-surface underline-offset-2 hover:underline"
+                      title={`Ver la ficha de ${offer.component.displayName}`}
                     >
                       {offer.component.displayName}
-                    </span>
+                    </Link>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
@@ -192,7 +194,7 @@ export default function BuildSidebar({
           <h2 className="text-label-md font-semibold">¿Dudas de compatibilidad?</h2>
         </div>
         <p className="text-body-sm text-on-surface-variant">
-          El motor revisa 8 reglas (RC-01 a RC-08) con las especificaciones de la base maestra.
+          El motor revisa 8 reglas de compatibilidad con las especificaciones de la base maestra.
           Cuando falta un dato lo marca como No verificable en vez de darlo por bueno: confírmalo
           con la tienda por WhatsApp.
         </p>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { formatCOP, formatLocation, formatWarranty } from '../../shared/lib/format.js';
 import ConditionChip from '../../shared/ui/ConditionChip.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
@@ -40,7 +41,14 @@ function OfferRow({ offer, best, selected, multiple, onSelect, inBuild, replaces
           </button>
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-x-space-sm gap-y-1">
-              <h3 className="text-headline-sm text-on-surface">{store.name}</h3>
+              <h3 className="text-headline-sm text-on-surface">
+                <Link
+                  to={`/tiendas/${store.id}`}
+                  className="underline-offset-2 hover:text-primary hover:underline"
+                >
+                  {store.name}
+                </Link>
+              </h3>
               <span className="inline-flex items-center gap-1 rounded bg-compatible/12 px-2 py-0.5 text-[11px] font-medium text-compatible">
                 <Icon name="verified" className="text-[13px]" />
                 Comercio verificado
@@ -54,6 +62,13 @@ function OfferRow({ offer, best, selected, multiple, onSelect, inBuild, replaces
             <p className="flex items-center gap-1.5 text-body-sm text-outline">
               <Icon name="location_on" className="text-[16px]" />
               <span>{place(store)}</span>
+              <Link
+                to={`/tiendas/${store.id}`}
+                aria-label={`Ver el perfil de ${store.name}`}
+                className="ml-1 inline-flex min-h-11 items-center text-label-sm text-primary hover:underline md:min-h-0"
+              >
+                Ver tienda
+              </Link>
             </p>
             <div className="flex flex-wrap items-center gap-space-xs pt-1">
               <ConditionChip condition={offer.condition} />

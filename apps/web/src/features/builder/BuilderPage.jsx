@@ -147,7 +147,7 @@ export default function BuilderPage() {
         <div className="space-y-space-xs">
           <p className="inline-flex items-center gap-1.5 rounded-md bg-surface-container px-2.5 py-1 text-code-metric text-on-surface-variant">
             <span className="h-2 w-2 rounded-full bg-primary-container motion-safe:animate-pulse" />
-            Motor de reglas activo · RC-01 a RC-08
+            Motor de reglas activo
           </p>
           <h1 className="text-headline-lg-mobile text-on-surface md:text-headline-lg">
             Arma tu PC

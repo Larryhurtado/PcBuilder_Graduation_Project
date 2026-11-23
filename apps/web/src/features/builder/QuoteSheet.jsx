@@ -52,9 +52,7 @@ export default function QuoteSheet({ parts, analysis, name }) {
             <strong>ADVERTENCIA TÉCNICA:</strong>
             <ul className="mt-1 list-disc pl-4">
               {failures.map((failure) => (
-                <li key={failure.code}>
-                  {failure.code}: {failure.message}
-                </li>
+                <li key={failure.code}>{failure.message}</li>
               ))}
             </ul>
           </div>

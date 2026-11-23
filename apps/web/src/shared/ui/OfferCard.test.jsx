@@ -235,3 +235,20 @@ describe('OfferCard: cantidad de fotos y logo de la tienda', () => {
     expect(screen.getByText('TecnoPasarela Cali').previousElementSibling).not.toBeNull();
   });
 });
+
+describe('OfferCard: la tienda lleva a su perfil', () => {
+  it('el nombre de la tienda es un enlace al perfil, distinto del enlace a la ficha', () => {
+    renderWithProviders(<OfferCard offer={ryzen} />);
+    const store = screen.getByRole('link', { name: 'TecnoPasarela Cali' });
+    expect(store).toHaveAttribute('href', `/tiendas/${ryzen.store.id}`);
+    expect(screen.getByRole('link', { name: 'AMD Ryzen 5 7600' })).toHaveAttribute(
+      'href',
+      `/producto/${ryzen.component.id}`,
+    );
+  });
+
+  it('el enlace de la tienda queda por encima del enlace extendido de la tarjeta', () => {
+    renderWithProviders(<OfferCard offer={ryzen} />);
+    expect(screen.getByRole('link', { name: 'TecnoPasarela Cali' }).className).toContain('z-10');
+  });
+});
