@@ -6,6 +6,7 @@ import {
   hoursPayload,
   identityLocked,
   missingForVerification,
+  openStatus,
   parseLowStock,
   toPatch,
   validateDraft,
@@ -357,5 +358,58 @@ describe('bajo stock', () => {
     expect(validateDraft(draft, open).lowStock).toMatch(/1 a 1000/);
     draft.lowStock = '7';
     expect(validateDraft(draft, open)).toEqual({});
+  });
+});
+
+describe('openStatus', () => {
+  const week = { monday: { open: '09:00', close: '18:00' }, sunday: null };
+  // Hora de Colombia = UTC − 5; el lunes 23 de noviembre de 2026 es lunes allá desde las 05:00Z
+  const at = (iso) => new Date(iso);
+
+  it('sin horario no hay estado', () => {
+    expect(openStatus(null)).toBeNull();
+    expect(openStatus(undefined)).toBeNull();
+  });
+
+  it('abierto dentro del horario, y el cierre ya no cuenta como abierto', () => {
+    expect(openStatus(week, at('2026-11-23T15:00:00Z'))).toMatchObject({
+      state: 'open',
+      key: 'monday',
+      open: '09:00',
+      close: '18:00',
+    });
+    expect(openStatus(week, at('2026-11-23T14:00:00Z')).state).toBe('open'); // 09:00 justo
+    expect(openStatus(week, at('2026-11-23T23:00:00Z')).state).toBe('closed'); // 18:00 justo
+  });
+
+  it('antes de la apertura y después del cierre', () => {
+    expect(openStatus(week, at('2026-11-23T12:00:00Z')).state).toBe('opens-later');
+    expect(openStatus(week, at('2026-11-24T00:30:00Z'))).toMatchObject({
+      state: 'closed',
+      key: 'monday',
+    });
+  });
+
+  it('usa el día de Colombia, no el del servidor (a las 23:00 de allá ya es UTC del día siguiente)', () => {
+    // 04:00Z del martes es todavía lunes 23:00 en Colombia
+    expect(openStatus(week, at('2026-11-24T04:00:00Z')).key).toBe('monday');
+    // 05:00Z del martes ya es martes 00:00 en Colombia
+    expect(openStatus(week, at('2026-11-24T05:00:00Z')).key).toBe('tuesday');
+  });
+
+  it('un día cerrado y un día sin información', () => {
+    expect(openStatus(week, at('2026-11-22T15:00:00Z'))).toMatchObject({
+      state: 'closed-today',
+      key: 'sunday',
+    });
+    expect(openStatus(week, at('2026-11-25T15:00:00Z'))).toMatchObject({
+      state: 'unknown',
+      key: 'wednesday',
+    });
+  });
+
+  it('la medianoche de Colombia se lee como 00:00, no como 24:00', () => {
+    const night = { tuesday: { open: '00:00', close: '06:00' } };
+    expect(openStatus(night, at('2026-11-24T05:00:00Z')).state).toBe('open');
   });
 });

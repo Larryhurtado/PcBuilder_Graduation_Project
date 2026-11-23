@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { offers as allOffers, publicStores } from '../../mocks/data.js';
 import { server } from '../../mocks/node.js';
 import { renderApp } from '../../test/utils.jsx';
@@ -316,18 +316,6 @@ describe('Perfil de tienda: horario, contacto y logo', () => {
     expect(card.getByText('Festivos cerrado')).toBeInTheDocument();
   });
 
-  it('el título dice si hoy abre o está cerrado', async () => {
-    const all = Object.fromEntries(
-      ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((day) => [
-        day,
-        { open: '08:00', close: '17:00' },
-      ]),
-    );
-    withExtras({ openingHours: all });
-    await open();
-    expect(await screen.findByText(/^Hoy/)).toHaveTextContent('Hoy 08:00 – 17:00');
-  });
-
   it('con todos los días cerrados dice "Hoy cerrado"', async () => {
     const closed = Object.fromEntries(
       ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((day) => [
@@ -376,5 +364,104 @@ describe('Perfil de tienda: horario, contacto y logo', () => {
     const header = document.querySelector('h1').closest('div.flex');
     expect(header.querySelector('img')).toBeNull();
     expect(header.textContent).toContain('TC');
+  });
+});
+
+describe('Perfil de tienda: tarjeta de horario compacta', () => {
+  const week = (open = '09:00', close = '18:00') =>
+    Object.fromEntries(
+      ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((day) => [
+        day,
+        { open, close },
+      ]),
+    );
+  const withHours = (openingHours) =>
+    server.use(
+      http.get('*/api/v1/stores/:id', ({ params }) =>
+        params.id === store.id ? HttpResponse.json({ ...store, openingHours }) : undefined,
+      ),
+    );
+  // Hora de Colombia = UTC − 5. El lunes 23 de noviembre de 2026 a las 10:00 allá son las 15:00Z.
+  const at = (iso) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(iso));
+  };
+  afterEach(() => vi.useRealTimers());
+
+  it('dentro del horario dice "Abierto hasta las…" y el horario de hoy', async () => {
+    at('2026-11-23T15:00:00Z');
+    withHours(week());
+    await open();
+    const card = within(await screen.findByLabelText('Horario de atención'));
+    expect(card.getByText('Abierto hasta las 18:00')).toBeInTheDocument();
+    expect(card.getByText('Hoy 09:00 – 18:00')).toBeInTheDocument();
+  });
+
+  it('antes de abrir dice a qué hora abre hoy', async () => {
+    at('2026-11-23T12:00:00Z'); // 07:00 en Colombia
+    withHours(week());
+    await open();
+    const card = within(await screen.findByLabelText('Horario de atención'));
+    expect(card.getByText('Abre hoy a las 09:00')).toBeInTheDocument();
+  });
+
+  it('después de cerrar dice que cerró por hoy y deja ver el horario', async () => {
+    at('2026-11-24T00:30:00Z'); // lunes 19:30 en Colombia
+    withHours(week());
+    await open();
+    const card = within(await screen.findByLabelText('Horario de atención'));
+    expect(card.getByText('Cerrado por hoy')).toBeInTheDocument();
+    expect(card.getByText('Hoy 09:00 – 18:00')).toBeInTheDocument();
+  });
+
+  it('un día que no abre dice "Hoy cerrado" sin repetir un horario', async () => {
+    at('2026-11-22T15:00:00Z'); // domingo
+    withHours({ ...week(), sunday: null });
+    await open();
+    const card = within(await screen.findByLabelText('Horario de atención'));
+    expect(card.getByText('Hoy cerrado')).toBeInTheDocument();
+    expect(card.queryByText(/^Hoy \d/)).not.toBeInTheDocument();
+  });
+
+  it('un día sin información en el horario usa el título general', async () => {
+    at('2026-11-23T15:00:00Z');
+    withHours({ tuesday: { open: '09:00', close: '18:00' } });
+    await open();
+    const card = within(await screen.findByLabelText('Horario de atención'));
+    expect(card.getAllByText('Horario de atención').length).toBeGreaterThan(0);
+    expect(card.queryByText(/Abierto hasta/)).not.toBeInTheDocument();
+  });
+
+  it('la semana completa va plegada y se abre con "Ver horario de la semana"', async () => {
+    at('2026-11-23T15:00:00Z');
+    withHours(week());
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await open();
+    const card = within(await screen.findByLabelText('Horario de atención'));
+    const details = card.getByText('Ver horario de la semana').closest('details');
+    expect(details).not.toHaveAttribute('open');
+    await user.click(card.getByText('Ver horario de la semana'));
+    expect(details).toHaveAttribute('open');
+    expect(card.getByText('Lunes')).toHaveClass('font-semibold');
+    expect(card.getByText('Martes')).not.toHaveClass('font-semibold');
+  });
+
+  it('las tarjetas se reparten el ancho sin dejar una sola abajo', async () => {
+    withHours(week());
+    await open();
+    const grid = (await screen.findByLabelText('Horario de atención')).parentElement;
+    expect(grid.className).toContain('flex-wrap');
+    expect(grid.className).not.toContain('grid-cols');
+    // Cada tarjeta crece para llenar su fila
+    expect(screen.getByLabelText('Horario de atención').className).toContain('flex-1');
+  });
+
+  it('un horario de solo nota sigue mostrando la nota', async () => {
+    at('2026-11-23T15:00:00Z');
+    withHours({ notes: 'Solo con cita previa' });
+    await open();
+    const card = within(await screen.findByLabelText('Horario de atención'));
+    expect(card.getByText('Solo con cita previa')).toBeInTheDocument();
+    expect(card.queryByText('Ver horario de la semana')).not.toBeInTheDocument();
   });
 });

@@ -82,6 +82,34 @@ export function describeHours(openingHours) {
   return rows.length > 0 || notes ? { rows, notes } : null;
 }
 
+/**
+ * Si la tienda está abierta en este momento, según su horario y la hora de Colombia. Devuelve el
+ * estado (`open`, `opens-later`, `closed`, `closed-today` o `unknown` si ese día no tiene
+ * información), la clave del día y las horas de hoy; null si no hay horario.
+ * @param {Record<string, any> | null | undefined} openingHours
+ * @param {Date} [now]
+ */
+export function openStatus(openingHours, now = new Date()) {
+  if (!openingHours) return null;
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Bogota',
+    weekday: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const get = (type) => parts.find((part) => part.type === type)?.value ?? '';
+  const key = get('weekday').toLowerCase();
+  const time = `${get('hour')}:${get('minute')}`;
+  const day = openingHours[key];
+  if (day === undefined) return { state: 'unknown', key };
+  if (day === null) return { state: 'closed-today', key };
+  const hours = { key, open: day.open, close: day.close };
+  if (time < day.open) return { state: 'opens-later', ...hours };
+  if (time >= day.close) return { state: 'closed', ...hours };
+  return { state: 'open', ...hours };
+}
+
 const sameHours = (a, b) => JSON.stringify(hoursPayload(a)) === JSON.stringify(hoursPayload(b));
 
 /** Borrador del formulario con lo que hoy tiene guardado la tienda. */
