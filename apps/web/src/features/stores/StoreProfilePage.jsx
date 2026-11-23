@@ -17,7 +17,7 @@ import Toast from '../../shared/ui/Toast.jsx';
 import { useBuildStore } from '../builder/store.js';
 import CatalogCard, { CatalogCardSkeleton } from '../catalog/CatalogCard.jsx';
 import StoreAvatar from '../../shared/ui/StoreAvatar.jsx';
-import { describeHours } from '../seller-portal/settings.js';
+import { describeHours, openStatus } from '../seller-portal/settings.js';
 import { useStore, useStoreOffers } from './queries.js';
 import { OFFER_SORTS, useStoreOfferFilters } from './useStoreOfferFilters.js';
 
@@ -70,7 +70,7 @@ function InfoCard({ icon, label, title, tone = 'default', as: Tag = 'div', child
   return (
     <Tag
       {...props}
-      className="flex flex-col gap-space-sm rounded-2xl border border-outline-variant/50 bg-surface p-space-md"
+      className="flex min-w-0 flex-1 basis-64 flex-col gap-space-sm has-[details[open]]:basis-full rounded-2xl border border-outline-variant/50 bg-surface p-space-md"
     >
       <div className="flex items-center gap-space-sm">
         <span
@@ -89,49 +89,70 @@ function InfoCard({ icon, label, title, tone = 'default', as: Tag = 'div', child
   );
 }
 
-/** Día de la semana de hoy en hora de Colombia, con la clave del contrato (`monday`…). */
-const todayKey = () =>
-  new Date()
-    .toLocaleDateString('en-US', { weekday: 'long', timeZone: 'America/Bogota' })
-    .toLowerCase();
+/** Lo que dice el título de la tarjeta de horario según si la tienda abre ahora, luego o ya cerró. */
+function statusView(status) {
+  switch (status?.state) {
+    case 'open':
+      return { text: `Abierto hasta las ${status.close}`, tone: 'text-compatible', today: true };
+    case 'opens-later':
+      return { text: `Abre hoy a las ${status.open}`, tone: 'text-on-surface', today: true };
+    case 'closed':
+      return { text: 'Cerrado por hoy', tone: 'text-on-surface', today: true };
+    case 'closed-today':
+      return { text: 'Hoy cerrado', tone: 'text-on-surface', today: false };
+    default:
+      return { text: 'Horario de atención', tone: 'text-on-surface', today: false };
+  }
+}
 
-/** Tarjeta del horario de atención: lo de hoy destacado y la semana completa debajo. */
-function HoursCard({ hours }) {
-  const today = todayKey();
-  const todayRow = hours.rows.find((row) => row.key === today);
-  const title = todayRow ? (
-    todayRow.text === 'Cerrado' ? (
-      'Hoy cerrado'
-    ) : (
-      <>
-        Hoy <span className="tnum">{todayRow.text}</span>
-      </>
-    )
-  ) : (
-    'Horario de atención'
-  );
+/**
+ * Tarjeta del horario de atención. Es compacta, como las demás: dice si la tienda está abierta
+ * ahora y qué horario tiene hoy, y la semana completa queda plegada ("Ver horario de la semana").
+ * @param {{ hours: NonNullable<ReturnType<typeof describeHours>>, openingHours: Record<string, any> }} props
+ */
+function HoursCard({ hours, openingHours }) {
+  const status = openStatus(openingHours);
+  const view = statusView(status);
   return (
     <InfoCard
       icon="schedule"
       label="Horario de atención"
-      title={title}
+      title={<span className={view.tone}>{view.text}</span>}
       aria-label="Horario de atención"
     >
-      {hours.rows.length > 0 && (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-space-sm gap-y-0.5">
-          {hours.rows.map((row) => (
-            <div key={row.key} className="contents">
-              <dt className={row.key === today ? 'font-semibold text-on-surface' : undefined}>
-                {row.label}
-              </dt>
-              <dd className={`tnum ${row.key === today ? 'font-semibold text-on-surface' : ''}`}>
-                {row.text}
-              </dd>
-            </div>
-          ))}
-        </dl>
+      {view.today && (
+        <p className="tnum">
+          Hoy {status.open} – {status.close}
+        </p>
       )}
-      {hours.notes && <p className="pt-space-xs">{hours.notes}</p>}
+      {hours.notes && <p className="line-clamp-2">{hours.notes}</p>}
+      {hours.rows.length > 0 && (
+        <details className="group pt-1">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-label-md text-primary hover:underline [&::-webkit-details-marker]:hidden md:min-h-0">
+            Ver horario de la semana
+            <Icon
+              name="expand_more"
+              className="text-[18px] transition-transform group-open:rotate-180 motion-reduce:transition-none"
+            />
+          </summary>
+          <dl className="grid gap-x-space-xl gap-y-0.5 pt-space-xs sm:grid-cols-2 lg:grid-cols-4">
+            {hours.rows.map((row) => (
+              <div key={row.key} className="flex justify-between gap-space-md">
+                <dt
+                  className={row.key === status?.key ? 'font-semibold text-on-surface' : undefined}
+                >
+                  {row.label}
+                </dt>
+                <dd
+                  className={`tnum ${row.key === status?.key ? 'font-semibold text-on-surface' : ''}`}
+                >
+                  {row.text}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
     </InfoCard>
   );
 }
@@ -218,7 +239,8 @@ function ProfileHeader({ store, onShare }) {
         </div>
       </div>
 
-      <div className="grid gap-space-md md:grid-cols-3">
+      {/* Las tarjetas crecen para llenar cada fila: si una queda sola abajo, ocupa todo el ancho */}
+      <div className="flex flex-wrap gap-space-md">
         {hasPlace && (
           <InfoCard
             icon="location_on"
@@ -252,7 +274,7 @@ function ProfileHeader({ store, onShare }) {
           )}
         </InfoCard>
 
-        {hours && <HoursCard hours={hours} />}
+        {hours && <HoursCard hours={hours} openingHours={store.openingHours} />}
 
         {(store.contactEmail || store.website) && (
           <ContactCard email={store.contactEmail} website={store.website} />
