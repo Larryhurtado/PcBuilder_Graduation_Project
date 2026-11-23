@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -68,27 +68,73 @@ const open = async () => {
   await screen.findByRole('switch', { name: `Visibilidad de ${NAME}` });
   return { ...utils, user: userEvent.setup() };
 };
-const minus = () => screen.getByRole('button', { name: `Restar 1 a las existencias de ${NAME}` });
-const plus = () => screen.getByRole('button', { name: `Sumar 1 a las existencias de ${NAME}` });
-const number = (n) => screen.getByRole('button', { name: `Existencias de ${NAME}: ${n}. Cambiar` });
+const trigger = (n) =>
+  screen.getByRole('button', { name: `Existencias de ${NAME}: ${n}. Cambiar` });
+const panelQuery = () => screen.queryByRole('dialog', { name: `Existencias de ${NAME}` });
+const openPanel = async (user, n = 4) => {
+  await user.click(trigger(n));
+  return within(screen.getByRole('dialog', { name: `Existencias de ${NAME}` }));
+};
+const closed = () => expect(panelQuery()).not.toBeInTheDocument();
 
-describe('Existencias: − y +', () => {
-  it('un toque en − resta 1 de inmediato y se guarda como un solo cambio', async () => {
+describe('Existencias: la fila', () => {
+  it('muestra solo una línea discreta, sin botones − ni + hasta abrir el panel', async () => {
     withStock(4);
-    const { user } = await open();
-    await user.click(minus());
-    expect(number(3)).toBeInTheDocument();
-    await waitFor(() => expect(patches).toEqual([{ stock: 3 }]));
-    expect(await screen.findByText(`${NAME}: existencias 4 → 3.`)).toBeInTheDocument();
+    await open();
+    expect(trigger(4)).toHaveTextContent('4 en existencias');
+    expect(screen.queryByRole('button', { name: 'Restar 1' })).not.toBeInTheDocument();
+    expect(panelQuery()).not.toBeInTheDocument();
   });
 
-  it('varios toques seguidos se guardan juntos, con un solo aviso desde el valor original', async () => {
+  it('con 0 existencias la línea se ve como agotada', async () => {
+    withStock(0);
+    await open();
+    expect(trigger(0)).toHaveTextContent('0 en existencias');
+    expect(trigger(0).className).toContain('text-incompatible');
+  });
+
+  it('el botón anuncia que abre un panel', async () => {
     withStock(4);
     const { user } = await open();
-    await user.click(minus());
-    await user.click(minus());
-    await user.click(minus());
-    expect(number(1)).toBeInTheDocument();
+    expect(trigger(4)).toHaveAttribute('aria-expanded', 'false');
+    await user.click(trigger(4));
+    expect(trigger(4)).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+describe('Existencias: el panel', () => {
+  it('abre con el número actual enfocado y "Guardar" apagado hasta que haya un cambio', async () => {
+    withStock(4);
+    const { user } = await open();
+    const box = await openPanel(user);
+    const input = box.getByLabelText(`Nuevas existencias de ${NAME}`);
+    expect(input).toHaveValue('4');
+    expect(input).toHaveFocus();
+    expect(box.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+  });
+
+  it('− y Guardar restan 1, avisan y cierran el panel', async () => {
+    withStock(4);
+    const { user } = await open();
+    const box = await openPanel(user);
+    await user.click(box.getByRole('button', { name: 'Restar 1' }));
+    expect(box.getByLabelText(`Nuevas existencias de ${NAME}`)).toHaveValue('3');
+    expect(patches).toHaveLength(0);
+    await user.click(box.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(patches).toEqual([{ stock: 3 }]));
+    expect(await screen.findByText(`${NAME}: existencias 4 → 3.`)).toBeInTheDocument();
+    closed();
+    expect(
+      await screen.findByRole('button', { name: `Existencias de ${NAME}: 3. Cambiar` }),
+    ).toHaveFocus();
+  });
+
+  it('varios toques en − se guardan como un solo cambio', async () => {
+    withStock(4);
+    const { user } = await open();
+    const box = await openPanel(user);
+    for (let i = 0; i < 3; i += 1) await user.click(box.getByRole('button', { name: 'Restar 1' }));
+    await user.click(box.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(patches).toEqual([{ stock: 1 }]));
     expect(await screen.findByText(`${NAME}: existencias 4 → 1.`)).toBeInTheDocument();
   });
@@ -96,55 +142,25 @@ describe('Existencias: − y +', () => {
   it('+ suma 1', async () => {
     withStock(4);
     const { user } = await open();
-    await user.click(plus());
+    const box = await openPanel(user);
+    await user.click(box.getByRole('button', { name: 'Sumar 1' }));
+    await user.click(box.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(patches).toEqual([{ stock: 5 }]));
   });
 
-  it('"Deshacer" devuelve el número anterior', async () => {
+  it('las flechas ↑ ↓ del teclado suman y restan, y Enter guarda', async () => {
     withStock(4);
     const { user } = await open();
-    await user.click(minus());
-    await user.click(await screen.findByRole('button', { name: 'Deshacer' }));
-    await waitFor(() => expect(patches).toEqual([{ stock: 3 }, { stock: 4 }]));
-    expect(
-      await screen.findByRole('button', { name: `Existencias de ${NAME}: 4. Cambiar` }),
-    ).toBeInTheDocument();
+    await openPanel(user);
+    await user.keyboard('{ArrowUp}{ArrowUp}{ArrowDown}{Enter}');
+    await waitFor(() => expect(patches).toEqual([{ stock: 5 }]));
   });
 
-  it('en 0 el − se deshabilita y el número se ve como agotado', async () => {
-    withStock(0);
-    await open();
-    expect(minus()).toBeDisabled();
-    expect(plus()).toBeEnabled();
-    expect(number(0)).toBeInTheDocument();
-  });
-
-  it('al llegar a 0 la fila pasa a "Sin existencias"', async () => {
-    withStock(1);
-    const { user } = await open();
-    await user.click(minus());
-    expect(await screen.findByText('Sin existencias')).toBeInTheDocument();
-    expect(patches).toEqual([{ stock: 0 }]);
-  });
-
-  it('si falla, vuelve al número guardado y lo dice', async () => {
-    withStock(4);
-    failNext = true;
-    const { user } = await open();
-    await user.click(minus());
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(number(4)).toBeInTheDocument();
-    expect(screen.queryByText(/existencias 4 → 3/)).not.toBeInTheDocument();
-  });
-});
-
-describe('Existencias: escribir otro número', () => {
-  it('tocar el número abre un campo y Enter guarda de inmediato', async () => {
+  it('escribir otra cantidad y Enter la guarda', async () => {
     withStock(4);
     const { user } = await open();
-    await user.click(number(4));
-    const input = screen.getByLabelText(`Nuevas existencias de ${NAME}`);
-    expect(input).toHaveValue('4');
+    const box = await openPanel(user);
+    const input = box.getByLabelText(`Nuevas existencias de ${NAME}`);
     await user.clear(input);
     await user.type(input, '20{Enter}');
     await waitFor(() => expect(patches).toEqual([{ stock: 20 }]));
@@ -154,57 +170,146 @@ describe('Existencias: escribir otro número', () => {
   it('un valor inválido no se envía y explica qué escribir', async () => {
     withStock(4);
     const { user } = await open();
-    await user.click(number(4));
-    const input = screen.getByLabelText(`Nuevas existencias de ${NAME}`);
+    const box = await openPanel(user);
+    const input = box.getByLabelText(`Nuevas existencias de ${NAME}`);
     await user.clear(input);
     await user.type(input, 'muchas{Enter}');
-    expect(await screen.findByText('Un entero de 0 a 1.000.000')).toBeInTheDocument();
+    expect(await box.findByText('Un entero de 0 a 1.000.000')).toBeInTheDocument();
     expect(patches).toHaveLength(0);
   });
 
-  it('Escape cancela sin guardar', async () => {
+  it('en 0 el − se deshabilita', async () => {
+    withStock(0);
+    const { user } = await open();
+    const box = await openPanel(user, 0);
+    expect(box.getByRole('button', { name: 'Restar 1' })).toBeDisabled();
+    expect(box.getByRole('button', { name: 'Sumar 1' })).toBeEnabled();
+  });
+
+  it('al llegar a 0 la fila pasa a "Sin existencias"', async () => {
+    withStock(1);
+    const { user } = await open();
+    const box = await openPanel(user, 1);
+    await user.click(box.getByRole('button', { name: 'Restar 1' }));
+    await user.click(box.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Sin existencias')).toBeInTheDocument();
+    expect(patches).toEqual([{ stock: 0 }]);
+  });
+});
+
+describe('Existencias: cerrar sin guardar', () => {
+  it('Escape cierra, no guarda y devuelve el foco al botón', async () => {
     withStock(4);
     const { user } = await open();
-    await user.click(number(4));
-    await user.type(screen.getByLabelText(`Nuevas existencias de ${NAME}`), '9{Escape}');
-    expect(number(4)).toBeInTheDocument();
+    const box = await openPanel(user);
+    await user.click(box.getByRole('button', { name: 'Restar 1' }));
+    await user.keyboard('{Escape}');
+    closed();
+    expect(trigger(4)).toHaveFocus();
     expect(patches).toHaveLength(0);
   });
 
-  it('escribir el mismo número no llama a la API', async () => {
+  it('"Cancelar" cierra sin guardar', async () => {
     withStock(4);
     const { user } = await open();
-    await user.click(number(4));
-    await user.type(screen.getByLabelText(`Nuevas existencias de ${NAME}`), '{Enter}');
-    expect(number(4)).toBeInTheDocument();
+    const box = await openPanel(user);
+    await user.click(box.getByRole('button', { name: 'Cancelar' }));
+    closed();
     expect(patches).toHaveLength(0);
   });
 
-  it('"Dejar de controlar existencias" envía null', async () => {
+  it('un clic fuera cierra el panel', async () => {
     withStock(4);
     const { user } = await open();
-    await user.click(number(4));
-    await user.click(screen.getByRole('button', { name: 'Dejar de controlar existencias' }));
+    await openPanel(user);
+    await user.click(screen.getByRole('main'));
+    closed();
+  });
+
+  it('volver a tocar el botón lo cierra', async () => {
+    withStock(4);
+    const { user } = await open();
+    await openPanel(user);
+    await user.click(trigger(4));
+    closed();
+  });
+
+  it('al reabrirlo vuelve a mostrar lo guardado, no lo que se dejó a medias', async () => {
+    withStock(4);
+    const { user } = await open();
+    const box = await openPanel(user);
+    await user.click(box.getByRole('button', { name: 'Restar 1' }));
+    await user.keyboard('{Escape}');
+    const again = await openPanel(user);
+    expect(again.getByLabelText(`Nuevas existencias de ${NAME}`)).toHaveValue('4');
+  });
+});
+
+describe('Existencias: deshacer y errores', () => {
+  it('"Deshacer" devuelve el número anterior', async () => {
+    withStock(4);
+    const { user } = await open();
+    const box = await openPanel(user);
+    await user.click(box.getByRole('button', { name: 'Restar 1' }));
+    await user.click(box.getByRole('button', { name: 'Guardar' }));
+    await user.click(await screen.findByRole('button', { name: 'Deshacer' }));
+    await waitFor(() => expect(patches).toEqual([{ stock: 3 }, { stock: 4 }]));
+    expect(
+      await screen.findByRole('button', { name: `Existencias de ${NAME}: 4. Cambiar` }),
+    ).toBeInTheDocument();
+  });
+
+  it('si falla, el panel sigue abierto con el error y la fila no cambia', async () => {
+    withStock(4);
+    failNext = true;
+    const { user } = await open();
+    const box = await openPanel(user);
+    await user.click(box.getByRole('button', { name: 'Restar 1' }));
+    await user.click(box.getByRole('button', { name: 'Guardar' }));
+    expect(await box.findByRole('alert')).toBeInTheDocument();
+    expect(panelQuery()).toBeInTheDocument();
+    expect(trigger(4)).toBeInTheDocument();
+    expect(screen.queryByText(/existencias 4 → 3/)).not.toBeInTheDocument();
+  });
+
+  it('"Dejar de controlar existencias" envía null y avisa', async () => {
+    withStock(4);
+    const { user } = await open();
+    const box = await openPanel(user);
+    await user.click(box.getByRole('button', { name: 'Dejar de controlar existencias' }));
     await waitFor(() => expect(patches).toEqual([{ stock: null }]));
     expect(await screen.findByText('Control de existencias quitado.')).toBeInTheDocument();
-    expect(await screen.findByText('Sin control de existencias')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: `Controlar las existencias de ${NAME}` }),
+    ).toHaveTextContent('Sin control de existencias');
   });
 });
 
 describe('Existencias: ofertas sin control', () => {
-  it('muestran "Sin control de existencias" y ningún − ni +', async () => {
-    withStock(null);
-    await open();
-    expect(screen.getByText('Sin control de existencias')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Restar 1/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Sumar 1/ })).not.toBeInTheDocument();
-  });
+  const controlButton = () =>
+    screen.getByRole('button', { name: `Controlar las existencias de ${NAME}` });
 
-  it('"Controlar stock" pide las unidades iniciales y activa el control', async () => {
+  it('la línea dice "Sin control de existencias" y abre el panel de activación', async () => {
     withStock(null);
     const { user } = await open();
-    await user.click(screen.getByRole('button', { name: `Controlar las existencias de ${NAME}` }));
-    await user.type(screen.getByLabelText(`Existencias iniciales de ${NAME}`), '10{Enter}');
+    expect(controlButton()).toHaveTextContent('Sin control de existencias');
+    await user.click(controlButton());
+    const box = within(screen.getByRole('dialog', { name: `Existencias de ${NAME}` }));
+    expect(box.getByText('Controlar existencias')).toBeInTheDocument();
+    expect(box.queryByRole('button', { name: 'Restar 1' })).not.toBeInTheDocument();
+    expect(box.getByRole('button', { name: 'Activar control' })).toBeDisabled();
+    expect(
+      box.queryByRole('button', { name: 'Dejar de controlar existencias' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('con las unidades iniciales activa el control y se puede deshacer', async () => {
+    withStock(null);
+    const { user } = await open();
+    await user.click(controlButton());
+    const box = within(screen.getByRole('dialog', { name: `Existencias de ${NAME}` }));
+    await user.type(box.getByLabelText(`Existencias iniciales de ${NAME}`), '10');
+    await user.click(box.getByRole('button', { name: 'Activar control' }));
     await waitFor(() => expect(patches).toEqual([{ stock: 10 }]));
     expect(
       await screen.findByText('Control de existencias activado: 10 unidades.'),
@@ -212,20 +317,21 @@ describe('Existencias: ofertas sin control', () => {
     expect(
       await screen.findByRole('button', { name: `Existencias de ${NAME}: 10. Cambiar` }),
     ).toBeInTheDocument();
-  });
-
-  it('"Deshacer" quita el control que se acaba de activar', async () => {
-    withStock(null);
-    const { user } = await open();
-    await user.click(screen.getByRole('button', { name: `Controlar las existencias de ${NAME}` }));
-    await user.type(screen.getByLabelText(`Existencias iniciales de ${NAME}`), '10{Enter}');
     await user.click(await screen.findByRole('button', { name: 'Deshacer' }));
     await waitFor(() => expect(patches).toEqual([{ stock: 10 }, { stock: null }]));
+  });
+
+  it('dejar el campo vacío no activa nada', async () => {
+    withStock(null);
+    const { user } = await open();
+    await user.click(controlButton());
+    await user.keyboard('{Enter}');
+    expect(patches).toHaveLength(0);
   });
 });
 
 describe('Existencias: negocio sin verificar', () => {
-  it('los controles quedan deshabilitados', async () => {
+  it('el botón queda deshabilitado', async () => {
     withStock(4);
     server.use(
       http.get(route('/seller/verification/status'), () =>
@@ -239,8 +345,6 @@ describe('Existencias: negocio sin verificar', () => {
       ),
     );
     await open();
-    await waitFor(() => expect(minus()).toBeDisabled());
-    expect(plus()).toBeDisabled();
-    expect(number(4)).toBeDisabled();
+    await waitFor(() => expect(trigger(4)).toBeDisabled());
   });
 });

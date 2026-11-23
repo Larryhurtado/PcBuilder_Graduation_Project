@@ -1,264 +1,284 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ApiError, getErrorMessage } from '../../shared/api/client.js';
 import { notify } from '../../shared/notices.js';
 import Icon from '../../shared/ui/Icon.jsx';
 import { STOCK_MAX, parseStock } from './publish.js';
 
-/** Espera tras el último toque en − o + antes de guardar: varios toques seguidos son un solo cambio. */
-export const STOCK_DEBOUNCE_MS = 400;
-
 const stepButton =
-  'flex h-11 w-11 items-center justify-center rounded-lg bg-surface text-on-surface transition-colors hover:bg-surface-variant disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-surface motion-reduce:transition-none';
+  'flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface text-on-surface transition-colors hover:bg-surface-variant disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-surface motion-reduce:transition-none';
 
-const message = (cause) => (cause instanceof ApiError ? cause.userMessage : getErrorMessage(cause));
+const PANEL_WIDTH = 288;
+const SPACE_BELOW = 300;
+
+const errorText = (cause) =>
+  cause instanceof ApiError ? cause.userMessage : getErrorMessage(cause);
+
+/** Dónde poner el panel junto al botón (en pantallas grandes): debajo, o encima si no cabe. */
+function placeNear(rect) {
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - PANEL_WIDTH - 8));
+  return window.innerHeight - rect.bottom < SPACE_BELOW
+    ? { left, bottom: window.innerHeight - rect.top + 8 }
+    : { left, top: rect.bottom + 8 };
+}
 
 /**
- * Existencias de una oferta con cambio rápido, para anotar una venta de un toque: `−` y `+` suman o
- * restan 1 (varios toques seguidos se guardan juntos), tocar el número permite escribir otro y
- * cada cambio avisa con "Deshacer". Una oferta sin control de existencias ofrece "Controlar stock".
- * Al guardar, la API avisa sola si queda poco o se agota.
+ * Existencias de una oferta: una línea discreta ("5 en existencias ✎") que abre un panel pequeño
+ * anclado con `−`, el número editable, `+` y "Guardar". En el celular el panel sube como una hoja
+ * desde abajo. Un cambio avisa con "Deshacer"; al guardar, la API avisa sola si queda poco o se
+ * agota. Una oferta sin control de existencias ofrece activarlo con las unidades iniciales.
  * @param {{ offer: { stock?: number | null, component: { displayName: string } }, canEdit: boolean, onSave: (stock: number | null) => Promise<unknown> }} props
  */
 export default function StockCell({ offer, canEdit, onSave }) {
   const name = offer.component.displayName;
   const saved = offer.stock ?? null;
+  const controlled = saved !== null;
 
-  // El número que se ve mientras hay un cambio sin guardar o guardándose
-  const [shown, setShown] = useState(null);
-  const [editing, setEditing] = useState(false);
+  const panelId = useId();
+  const trigger = useRef(null);
+  const panel = useRef(null);
+  const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
-  const timer = useRef(null);
-  const latest = useRef(null); // lo último que pidió el vendedor
-  const base = useRef(null); // cómo estaba antes de este cambio (para "Deshacer")
-  const busy = useRef(false);
-  const onSaveRef = useRef(onSave);
-  useEffect(() => {
-    onSaveRef.current = onSave;
-  });
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const [place, setPlace] = useState({});
 
-  const value = shown ?? saved;
+  const next = parseStock(text);
+  const changed = next !== undefined && next !== saved;
+  // Sin control, el campo vacío no activa nada: hay que escribir las unidades
+  const canSave = controlled ? changed : next !== undefined && next !== null;
 
-  const announce = (from, to) => {
-    const text =
-      from === null
-        ? `Control de existencias activado: ${to} unidades.`
-        : to === null
-          ? 'Control de existencias quitado.'
-          : `${name}: existencias ${from} → ${to}.`;
-    notify({
-      message: text,
-      action: {
-        label: 'Deshacer',
-        onClick: () =>
-          onSaveRef
-            .current(from)
-            .catch((cause) => notify({ tone: 'error', message: message(cause) })),
-      },
-    });
+  const close = (restoreFocus = true) => {
+    setOpen(false);
+    setError(null);
+    if (restoreFocus) trigger.current?.focus();
   };
 
-  const flush = async () => {
-    if (busy.current) {
-      // Ya hay un guardado en curso: se vuelve a intentar cuando termine
-      timer.current = setTimeout(flush, STOCK_DEBOUNCE_MS);
-      return;
-    }
-    const target = latest.current;
-    const from = base.current;
-    if (target === null && from === null) return;
-    busy.current = true;
+  const toggle = () => {
+    if (open) return close(false);
+    setText(controlled ? String(saved) : '');
+    setError(null);
+    setPlace(placeNear(trigger.current.getBoundingClientRect()));
+    setOpen(true);
+  };
+
+  // Escape, clic fuera y (en pantalla grande) desplazarse cierran el panel
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointerDown = (event) => {
+      if (panel.current?.contains(event.target) || trigger.current?.contains(event.target)) return;
+      setOpen(false);
+      setError(null);
+    };
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      setError(null);
+      trigger.current?.focus();
+    };
+    const onScroll = () => {
+      if (window.matchMedia?.('(min-width: 1024px)').matches) setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open]);
+
+  const step = (delta) => {
+    const base = next ?? 0;
+    setText(String(Math.min(STOCK_MAX, Math.max(0, base + delta))));
+    setError(null);
+  };
+
+  /** Guarda `value` y avisa con "Deshacer" (que devuelve el valor anterior). */
+  const save = async (value) => {
     setSaving(true);
     setError(null);
     try {
-      await onSaveRef.current(target);
-      announce(from, target);
-      if (latest.current === target) {
-        latest.current = null;
-        base.current = null;
-        setShown(null);
-      } else {
-        // Hubo más toques mientras guardaba: el nuevo cambio parte de lo recién guardado
-        base.current = target;
-      }
+      await onSave(value);
+      notify({
+        message:
+          saved === null
+            ? `Control de existencias activado: ${value} unidades.`
+            : value === null
+              ? 'Control de existencias quitado.'
+              : `${name}: existencias ${saved} → ${value}.`,
+        action: {
+          label: 'Deshacer',
+          onClick: () =>
+            onSave(saved).catch((cause) => notify({ tone: 'error', message: errorText(cause) })),
+        },
+      });
+      setOpen(false);
+      trigger.current?.focus();
     } catch (cause) {
-      latest.current = null;
-      base.current = null;
-      setShown(null);
-      setError(message(cause));
+      setError(errorText(cause));
     } finally {
-      busy.current = false;
       setSaving(false);
     }
   };
 
-  const change = (next) => {
-    if (base.current === null && latest.current === null) base.current = saved;
-    latest.current = next;
-    setShown(next);
-    setError(null);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(flush, STOCK_DEBOUNCE_MS);
-  };
-
-  const step = (delta) => change(Math.min(STOCK_MAX, Math.max(0, value + delta)));
-
-  const startEditing = () => {
-    setText(value === null ? '' : String(value));
-    setError(null);
-    setEditing(true);
-  };
-  const cancel = () => {
-    setEditing(false);
-    setError(null);
-  };
-  const commit = (next) => {
+  const submit = (event) => {
+    event?.preventDefault();
     if (next === undefined) {
       setError('Un entero de 0 a 1.000.000');
       return;
     }
-    setEditing(false);
-    if (next === value) return;
-    change(next);
-    // Un número escrito se guarda de inmediato, sin esperar más toques
-    clearTimeout(timer.current);
-    flush();
+    if (!canSave || saving) return;
+    save(next);
   };
 
-  if (editing) {
-    const initial = value === null;
-    return (
-      <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-1">
-          <input
-            autoFocus
-            inputMode="numeric"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                commit(parseStock(text) ?? undefined);
-              }
-              if (event.key === 'Escape') cancel();
-            }}
-            aria-label={
-              initial ? `Existencias iniciales de ${name}` : `Nuevas existencias de ${name}`
-            }
-            aria-invalid={Boolean(error)}
-            placeholder={initial ? 'Unidades' : 'Sin control'}
-            className="tnum h-11 w-28 rounded-lg border border-primary-container bg-surface px-3 text-label-md text-on-surface focus:outline-none focus:ring-3 focus:ring-primary-container/25"
-          />
-          <button
-            type="button"
-            onClick={() => commit(parseStock(text) ?? undefined)}
-            aria-label={`Guardar las existencias de ${name}`}
-            className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary-container text-on-primary-container"
-          >
-            <Icon name="check" className="text-[18px]" />
-          </button>
-          <button
-            type="button"
-            onClick={cancel}
-            aria-label="Cancelar la edición de las existencias"
-            className="flex h-11 w-11 items-center justify-center rounded-lg text-outline hover:bg-surface hover:text-on-surface"
-          >
-            <Icon name="close" className="text-[18px]" />
-          </button>
-        </div>
-        {!initial && (
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(false);
-              change(null);
-              clearTimeout(timer.current);
-              flush();
-            }}
-            className="min-h-11 text-body-sm text-primary hover:underline"
-          >
-            Dejar de controlar existencias
-          </button>
-        )}
-        {error && (
-          <p role="alert" className="max-w-56 text-body-sm text-incompatible">
-            {error}
-          </p>
-        )}
-      </div>
-    );
-  }
+  const onInputKeyDown = (event) => {
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      step(1);
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      step(-1);
+    }
+  };
 
-  if (value === null) {
-    return (
-      <div className="flex flex-wrap items-center gap-x-space-xs gap-y-1">
-        <span className="text-body-sm text-outline">Sin control de existencias</span>
-        <button
-          type="button"
-          onClick={startEditing}
-          disabled={!canEdit || saving}
-          aria-label={`Controlar las existencias de ${name}`}
-          title={canEdit ? undefined : 'Disponible cuando tu negocio esté verificado'}
-          className="min-h-11 rounded-lg px-2 text-label-md text-primary transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Controlar stock
-        </button>
-        {error && (
-          <p role="alert" className="w-full text-body-sm text-incompatible">
-            {error}
-          </p>
-        )}
-      </div>
-    );
-  }
+  const label = controlled ? `${saved} en existencias` : 'Sin control de existencias';
 
   return (
-    <div className="space-y-1">
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          onClick={() => step(-1)}
-          disabled={!canEdit || value <= 0}
-          aria-label={`Restar 1 a las existencias de ${name}`}
-          title={canEdit ? 'Vendí 1' : 'Disponible cuando tu negocio esté verificado'}
-          className={stepButton}
-        >
-          <Icon name="remove" className="text-[18px]" />
-        </button>
-        <button
-          type="button"
-          onClick={startEditing}
-          disabled={!canEdit}
-          aria-label={`Existencias de ${name}: ${value}. Cambiar`}
-          title="Escribir otra cantidad"
-          className={`tnum min-h-11 min-w-12 rounded-lg px-2 text-label-md hover:bg-surface disabled:cursor-not-allowed ${
-            value === 0 ? 'text-incompatible' : 'text-on-surface'
-          }`}
-        >
-          {value}
-          <span className="sr-only"> en existencias</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => step(1)}
-          disabled={!canEdit || value >= STOCK_MAX}
-          aria-label={`Sumar 1 a las existencias de ${name}`}
-          title={canEdit ? 'Repuse 1' : 'Disponible cuando tu negocio esté verificado'}
-          className={stepButton}
-        >
-          <Icon name="add" className="text-[18px]" />
-        </button>
-        <span className="text-body-sm text-outline" aria-live="polite">
-          {saving ? 'Guardando…' : 'en existencias'}
-        </span>
-      </div>
-      {error && (
-        <p role="alert" className="max-w-56 text-body-sm text-incompatible">
-          {error}
-        </p>
-      )}
+    <div className="inline-flex">
+      <button
+        ref={trigger}
+        type="button"
+        onClick={toggle}
+        disabled={!canEdit}
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        aria-label={
+          controlled
+            ? `Existencias de ${name}: ${saved}. Cambiar`
+            : `Controlar las existencias de ${name}`
+        }
+        title={canEdit ? undefined : 'Disponible cuando tu negocio esté verificado'}
+        className={`tnum -ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-body-sm transition-colors hover:bg-surface hover:text-on-surface disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent aria-expanded:bg-surface ${
+          saved === 0 ? 'text-incompatible' : 'text-on-surface-variant'
+        }`}
+      >
+        <span aria-hidden="true">{label}</span>
+        <Icon name="edit" className="text-[14px] text-outline" />
+      </button>
+
+      {open &&
+        createPortal(
+          <>
+            <div aria-hidden="true" className="fixed inset-0 z-[60] bg-black/40 lg:hidden" />
+            <form
+              ref={panel}
+              id={panelId}
+              role="dialog"
+              aria-label={`Existencias de ${name}`}
+              onSubmit={submit}
+              style={{
+                '--stock-left': `${place.left ?? 0}px`,
+                '--stock-top': place.top === undefined ? 'auto' : `${place.top}px`,
+                '--stock-bottom': place.bottom === undefined ? 'auto' : `${place.bottom}px`,
+              }}
+              className="fixed inset-x-0 bottom-0 z-[61] space-y-space-sm rounded-t-2xl border border-outline-variant bg-surface-container-high p-space-md shadow-[0_8px_24px_rgba(0,0,0,0.45)] lg:inset-x-auto lg:bottom-[var(--stock-bottom)] lg:left-[var(--stock-left)] lg:top-[var(--stock-top)] lg:w-72 lg:rounded-2xl"
+            >
+              <div className="space-y-0.5">
+                <p className="truncate text-label-md text-on-surface" title={name}>
+                  {controlled ? 'Existencias' : 'Controlar existencias'}
+                </p>
+                <p className="truncate text-body-sm text-outline" title={name}>
+                  {name}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-space-xs">
+                {controlled && (
+                  <button
+                    type="button"
+                    onClick={() => step(-1)}
+                    disabled={saving || (next ?? 0) <= 0}
+                    aria-label="Restar 1"
+                    title="Vendí 1"
+                    className={stepButton}
+                  >
+                    <Icon name="remove" className="text-[20px]" />
+                  </button>
+                )}
+                <input
+                  autoFocus
+                  inputMode="numeric"
+                  value={text}
+                  onChange={(event) => {
+                    setText(event.target.value);
+                    setError(null);
+                  }}
+                  onKeyDown={onInputKeyDown}
+                  disabled={saving}
+                  aria-label={
+                    controlled
+                      ? `Nuevas existencias de ${name}`
+                      : `Existencias iniciales de ${name}`
+                  }
+                  aria-invalid={Boolean(error) || next === undefined}
+                  placeholder={controlled ? undefined : 'Unidades'}
+                  className="tnum h-12 min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface px-3 text-center text-headline-sm text-on-surface focus:border-primary-container focus:outline-none focus:ring-3 focus:ring-primary-container/25"
+                />
+                {controlled && (
+                  <button
+                    type="button"
+                    onClick={() => step(1)}
+                    disabled={saving || (next ?? 0) >= STOCK_MAX}
+                    aria-label="Sumar 1"
+                    title="Repuse 1"
+                    className={stepButton}
+                  >
+                    <Icon name="add" className="text-[20px]" />
+                  </button>
+                )}
+              </div>
+
+              {error && (
+                <p role="alert" className="text-body-sm text-incompatible">
+                  {error}
+                </p>
+              )}
+
+              <div className="flex gap-space-xs">
+                <button
+                  type="button"
+                  onClick={() => close()}
+                  disabled={saving}
+                  className="h-12 flex-1 rounded-xl border border-outline-variant text-label-md text-on-surface transition-colors hover:bg-surface-variant disabled:opacity-60"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  // Con un valor inválido queda activo: así Enter o el clic explican qué corregir
+                  disabled={(!canSave && next !== undefined) || saving}
+                  className="h-12 flex-1 rounded-xl bg-primary-container text-label-md text-on-primary-container transition-colors hover:bg-primary-container/90 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {saving ? 'Guardando…' : controlled ? 'Guardar' : 'Activar control'}
+                </button>
+              </div>
+
+              {controlled && (
+                <button
+                  type="button"
+                  onClick={() => save(null)}
+                  disabled={saving}
+                  className="min-h-11 w-full text-body-sm text-primary hover:underline disabled:opacity-60"
+                >
+                  Dejar de controlar existencias
+                </button>
+              )}
+            </form>
+          </>,
+          document.body,
+        )}
     </div>
   );
 }
