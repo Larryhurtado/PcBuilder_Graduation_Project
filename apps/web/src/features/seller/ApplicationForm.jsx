@@ -14,6 +14,15 @@ import { LOCATIONS, OTHER_LOCATION, OTHER_LOCATION_LABEL, resolveLocation } from
 
 const NIT_PATTERN = /^[0-9]{8,10}-[0-9]$/;
 
+function isWebAddress(text) {
+  if (!/^https?:\/\//i.test(text)) return false;
+  try {
+    return new URL(text).hostname.includes('.');
+  } catch {
+    return false;
+  }
+}
+
 /** Mismas reglas del contrato (convertBodySchema y updateStoreBodySchema), con mensajes propios. */
 const formSchema = z
   .object({
@@ -49,6 +58,20 @@ const formSchema = z
       .min(1, 'Escribe el WhatsApp comercial de ventas')
       .transform((value) => value.replace(/[\s-]/g, ''))
       .pipe(z.string().regex(/^3[0-9]{9}$/, 'Celular colombiano: 10 dígitos que empiezan en 3')),
+    contactEmail: z
+      .string()
+      .trim()
+      .min(1, 'Escribe el correo electrónico corporativo')
+      .max(254, 'Máximo 254 caracteres')
+      .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Escribe un correo válido, p. ej. ventas@tutienda.com'),
+    // Opcional: vacío no se envía; si se escribe, debe empezar por http:// o https://
+    website: z
+      .string()
+      .trim()
+      .max(300, 'Máximo 300 caracteres')
+      .refine((value) => value === '' || isWebAddress(value), {
+        message: 'Debe empezar por http:// o https://, p. ej. https://tutienda.com',
+      }),
     certify: z.literal(true, {
       error: 'Debes certificar que representas a una persona jurídica',
     }),
@@ -72,14 +95,6 @@ const selectClass =
 const okBorder =
   'border-outline-variant focus:border-primary-container focus:ring-primary-container/25';
 const badBorder = 'border-incompatible focus:border-incompatible focus:ring-incompatible/25';
-
-function SoonTag() {
-  return (
-    <span className="rounded bg-surface px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-outline">
-      Próximamente
-    </span>
-  );
-}
 
 function Panel({ icon, tone, title, children, actions }) {
   return (
@@ -131,6 +146,8 @@ export default function ApplicationForm() {
       otherDepartment: '',
       address: '',
       whatsapp: '',
+      contactEmail: '',
+      website: '',
       certify: false,
     },
   });
@@ -151,6 +168,8 @@ export default function ApplicationForm() {
         nit: values.nit,
         whatsappE164: `+57${values.whatsapp}`,
         address: values.address,
+        contactEmail: values.contactEmail.toLowerCase(),
+        ...(values.website ? { website: values.website } : {}),
         ...resolveLocation(values),
       });
       setPhase('done');
@@ -351,23 +370,26 @@ export default function ApplicationForm() {
               </>
             )}
             <TextField
-              id="corporateEmail"
+              id="contactEmail"
               label="Correo electrónico corporativo"
               icon="mail"
               type="email"
-              action={<SoonTag />}
-              disabled
+              inputMode="email"
+              autoComplete="email"
               placeholder="ventas@tutienda.com.co"
-              registration={{}}
+              error={errors.contactEmail?.message}
+              registration={register('contactEmail')}
             />
             <TextField
               id="website"
               label="Sitio web o catálogo actual (opcional)"
               icon="language"
-              action={<SoonTag />}
-              disabled
+              type="url"
+              inputMode="url"
+              autoComplete="url"
               placeholder="https://tutienda.com"
-              registration={{}}
+              error={errors.website?.message}
+              registration={register('website')}
             />
           </div>
 
