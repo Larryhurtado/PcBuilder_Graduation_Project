@@ -33,10 +33,8 @@ function SlotStatus({ slotAnalysis }) {
   }
   return (
     <StatusPill status="ok">
-      Compatible ·{' '}
-      {of('ok')
-        .map((result) => result.code)
-        .join(', ')}
+      Compatible · {of('ok').length}{' '}
+      {of('ok').length === 1 ? 'regla verificada' : 'reglas verificadas'}
     </StatusPill>
   );
 }

@@ -23,7 +23,7 @@ function Chip({ icon, className, children }) {
 
 /**
  * Barra de resumen técnico: reglas verificadas por estado, consumo estimado, carga de la fuente y
- * fuente recomendada. Los contadores cuentan reglas (RC-01 a RC-08), no piezas.
+ * fuente recomendada. Los contadores cuentan reglas de compatibilidad, no piezas.
  * @param {{ analysis: ReturnType<typeof import('./analysis.js').analyzeBuild> }} props
  */
 export default function SummaryBar({ analysis }) {

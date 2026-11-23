@@ -162,7 +162,13 @@ describe('Asistente de ensamblaje: validación', () => {
     const meter = screen.getByRole('meter', { name: 'Carga de la fuente' });
     expect(meter).toHaveAttribute('aria-valuenow', '40');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByText(/VERIFICADO • RC-01/)).toBeInTheDocument();
+    expect(screen.getByText('VERIFICADO:')).toBeInTheDocument();
+    // Los códigos internos de las reglas (RC-01…) no se le muestran a nadie
+    expect(document.body).not.toHaveTextContent(/RC-\d/);
+    expect(screen.getByText('Motor de reglas activo')).toBeInTheDocument();
+    // Cada pieza dice cuántas reglas pasó, no sus códigos
+    expect(slot('Procesador')).toHaveTextContent('Compatible · 3 reglas verificadas');
+    expect(slot('Fuente')).toHaveTextContent('Compatible · 1 regla verificada');
     expect(screen.getByText('8 de 8 configuradas')).toBeInTheDocument();
   });
 
@@ -172,7 +178,8 @@ describe('Asistente de ensamblaje: validación', () => {
     renderApp('/armador');
 
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('ALERTA FÍSICA • RC-05');
+    expect(alert).toHaveTextContent('ALERTA FÍSICA');
+    expect(alert).not.toHaveTextContent(/RC-\d/);
     expect(alert).toHaveTextContent('La GPU mide 338 mm y la caja admite 330 mm');
     expect(screen.getByText('1 Incompatible')).toBeInTheDocument();
     expect(screen.getByText('1 Conflicto')).toBeInTheDocument();
@@ -207,7 +214,8 @@ describe('Asistente de ensamblaje: validación', () => {
     renderApp('/armador');
 
     const alerts = within(screen.getByRole('region', { name: 'Avisos de reglas' }));
-    expect(alerts.getByText('INFORMACIÓN • RC-06')).toBeInTheDocument();
+    expect(alerts.getByText('INFORMACIÓN')).toBeInTheDocument();
+    expect(alerts.queryByText(/RC-\d/)).not.toBeInTheDocument();
     expect(
       alerts.getByText(/No verificable: falta .*confírmalo con la tienda/),
     ).toBeInTheDocument();

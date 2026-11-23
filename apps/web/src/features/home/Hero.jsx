@@ -3,7 +3,7 @@ import Container from '../../shared/ui/Container.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
 
 const proofs = [
-  'Reglas de compatibilidad RC-01 a RC-08',
+  'Compara precios de varias tiendas en un solo lugar',
   'Precios en COP publicados por cada tienda',
   'Contacto directo con la tienda por WhatsApp',
 ];
