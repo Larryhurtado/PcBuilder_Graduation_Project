@@ -107,7 +107,7 @@ export default function BuildSidebar({
                     </span>
                     <Link
                       to={`/producto/${offer.component.id}`}
-                      className="block truncate text-body-sm font-medium text-on-surface underline-offset-2 hover:underline"
+                      className="-my-2.5 block truncate py-2.5 text-body-sm font-medium text-on-surface underline-offset-2 hover:underline"
                       title={`Ver la ficha de ${offer.component.displayName}`}
                     >
                       {offer.component.displayName}

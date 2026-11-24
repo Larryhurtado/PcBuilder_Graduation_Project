@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -136,5 +136,18 @@ describe('Inicio: beneficios del encabezado', () => {
     expect(screen.getByText('Precios en COP publicados por cada tienda')).toBeInTheDocument();
     expect(screen.getByText('Contacto directo con la tienda por WhatsApp')).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/RC-\d/);
+  });
+});
+
+describe('Inicio: título de la pestaña (H-003)', () => {
+  it('Inicio pone su propio título aunque se llegue desde otra página', async () => {
+    const { router } = renderApp('/ingresar');
+    await screen.findByRole('heading', { level: 1, name: 'Ingresar a tu cuenta' });
+    expect(document.title).toBe('Ingresar · PcBuilder');
+    await router.navigate('/');
+    await screen.findByRole('heading', { level: 1, name: /Arma tu PC sin errores/ });
+    await waitFor(() =>
+      expect(document.title).toBe('PcBuilder · Validador de compatibilidad de hardware'),
+    );
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink } from 'react-router';
+import { Link, NavLink, useLocation } from 'react-router';
 import { PLATFORM_NAME } from '../shared/config.js';
 import { useSession } from '../shared/session/useSession.js';
 import CategoryIcon from '../shared/ui/CategoryIcon.jsx';
@@ -32,12 +32,16 @@ const mobileLink = ({ isActive }) =>
 /** Barra superior persistente (HU-03): logo, navegación, buscador y acceso a la cuenta. */
 export default function Navbar() {
   const { user } = useSession();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const closeMenu = () => setMenuOpen(false);
+  const location = useLocation();
+  // El menú queda abierto solo en la ubicación donde se abrió: al navegar (por el menú o por un
+  // enlace del contenido) la ubicación cambia y se cierra solo.
+  const [menuKey, setMenuKey] = useState(null);
+  const menuOpen = menuKey === location.key;
+  const closeMenu = () => setMenuKey(null);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
-    const onKeyDown = (event) => event.key === 'Escape' && setMenuOpen(false);
+    const onKeyDown = (event) => event.key === 'Escape' && setMenuKey(null);
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [menuOpen]);
@@ -79,7 +83,7 @@ export default function Navbar() {
           )}
           <button
             type="button"
-            onClick={() => setMenuOpen((open) => !open)}
+            onClick={() => setMenuKey(menuOpen ? null : location.key)}
             aria-expanded={menuOpen}
             aria-controls="menu-movil"
             aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}

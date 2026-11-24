@@ -112,7 +112,7 @@ export default function SlotCard({ slot, offer, slotAnalysis, hint, onPick, onRe
           <Link
             to={`/tiendas/${store.id}`}
             title={`Ver el perfil de ${store.name}`}
-            className="truncate rounded bg-surface px-2 py-0.5 text-[11px] text-on-surface-variant transition-colors hover:bg-surface-variant hover:text-on-surface hover:underline motion-reduce:transition-none"
+            className="-my-2.5 truncate rounded bg-surface px-2 py-3 text-[11px] text-on-surface-variant transition-colors hover:bg-surface-variant hover:text-on-surface hover:underline motion-reduce:transition-none"
           >
             {store.name} · {store.city}
           </Link>
@@ -130,7 +130,7 @@ export default function SlotCard({ slot, offer, slotAnalysis, hint, onPick, onRe
             >
               <Link
                 to={`/producto/${component.id}`}
-                className="underline decoration-outline-variant decoration-dotted underline-offset-4 transition-colors hover:decoration-primary motion-reduce:transition-none"
+                className="-my-1.5 inline-block py-1.5 underline decoration-outline-variant decoration-dotted underline-offset-4 transition-colors hover:decoration-primary motion-reduce:transition-none"
               >
                 {component.displayName}
               </Link>

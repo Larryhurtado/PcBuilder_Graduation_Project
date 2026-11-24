@@ -160,7 +160,12 @@ function useCities() {
     }
     return [...byCity.values()].map((entry) => ({ ...entry, centers: [...entry.centers] }));
   }, [stores.data]);
-  return { cities, isPending: stores.isPending, isError: stores.isError };
+  return {
+    cities,
+    isPending: stores.isPending,
+    isError: stores.isError,
+    refetch: stores.refetch,
+  };
 }
 
 /**
@@ -170,7 +175,12 @@ function useCities() {
  */
 export default function FilterPanel({ filters, update, clear, titleId }) {
   const name = useId();
-  const { cities, isPending: citiesPending, isError: citiesError } = useCities();
+  const {
+    cities,
+    isPending: citiesPending,
+    isError: citiesError,
+    refetch: refetchCities,
+  } = useCities();
   const facets = FACETS[filters.category] ?? [];
   const active = countFilters(filters);
 
@@ -277,7 +287,18 @@ export default function FilterPanel({ filters, update, clear, titleId }) {
           </p>
         )}
         {citiesError && (
-          <p className="px-2 text-body-sm text-outline">No pudimos cargar las ubicaciones.</p>
+          <div className="space-y-1 px-2">
+            <p role="alert" className="text-body-sm text-outline">
+              No pudimos cargar las ubicaciones.
+            </p>
+            <button
+              type="button"
+              onClick={() => refetchCities()}
+              className="min-h-11 text-label-md text-primary hover:underline"
+            >
+              Reintentar
+            </button>
+          </div>
         )}
         {!citiesPending && !citiesError && (
           <div role="radiogroup" aria-label="Ciudad" className="space-y-0.5">

@@ -80,3 +80,39 @@ describe('Navbar', () => {
     expect(screen.queryByRole('navigation', { name: 'Principal móvil' })).not.toBeInTheDocument();
   });
 });
+
+describe('Barra superior: menú móvil y zonas táctiles (H-014, H-016)', () => {
+  it('el menú móvil se cierra al navegar por un enlace del contenido, no solo del menú', async () => {
+    const { router } = renderApp('/');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Abrir menú' }));
+    expect(screen.getByRole('navigation', { name: 'Principal móvil' })).toBeInTheDocument();
+    // Un enlace de la propia página (no del menú): "Explorar catálogo" del encabezado de Inicio
+    await user.click(screen.getByRole('link', { name: /Explorar catálogo/ }));
+    expect(router.state.location.pathname).toBe('/catalogo');
+    expect(screen.queryByRole('navigation', { name: 'Principal móvil' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abrir menú' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('el menú se cierra también con el botón de atrás', async () => {
+    const { router } = renderApp('/');
+    const user = userEvent.setup();
+    await router.navigate('/catalogo');
+    await user.click(await screen.findByRole('button', { name: 'Abrir menú' }));
+    await router.navigate(-1);
+    expect(screen.queryByRole('navigation', { name: 'Principal móvil' })).not.toBeInTheDocument();
+  });
+
+  it('el botón de abrir y cerrar sigue alternando el menú', async () => {
+    renderApp('/');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Abrir menú' }));
+    await user.click(screen.getByRole('button', { name: 'Cerrar menú' }));
+    expect(screen.queryByRole('navigation', { name: 'Principal móvil' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Abrir menú' }));
+    expect(screen.getByRole('navigation', { name: 'Principal móvil' })).toBeInTheDocument();
+  });
+});

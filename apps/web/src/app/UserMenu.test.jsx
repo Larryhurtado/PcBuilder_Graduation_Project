@@ -108,3 +108,13 @@ describe('Menú de la persona con sesión', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('Menú de la persona: zona táctil (H-016)', () => {
+  it('el botón mide 44 px aunque el círculo se vea de 32', async () => {
+    signInMock(buyer);
+    renderApp('/tiendas');
+    const button = await trigger();
+    expect(button).toHaveClass('h-11', 'w-11');
+    expect(button.firstElementChild).toHaveClass('h-8', 'w-8');
+  });
+});

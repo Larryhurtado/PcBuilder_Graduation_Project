@@ -517,3 +517,26 @@ describe('Catálogo: Al ensamble (HU-11)', () => {
     expect(await results().findAllByText('En tu armado')).toHaveLength(1);
   });
 });
+
+describe('Catálogo: ubicaciones que no cargan (H-017)', () => {
+  it('ofrece "Reintentar" y la lista aparece al volver la red', async () => {
+    let fail = true;
+    server.use(
+      http.get('*/api/v1/stores', () =>
+        fail
+          ? HttpResponse.json(
+              { code: 'INTERNAL_ERROR', message: 'x', details: null, requestId: 'r' },
+              { status: 500 },
+            )
+          : undefined,
+      ),
+    );
+    renderApp('/catalogo');
+    const message = await screen.findByText('No pudimos cargar las ubicaciones.');
+    expect(message).toHaveAttribute('role', 'alert');
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('radiogroup', { name: 'Ciudad' })).toBeInTheDocument();
+    expect(screen.queryByText('No pudimos cargar las ubicaciones.')).not.toBeInTheDocument();
+  });
+});
