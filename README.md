@@ -31,21 +31,22 @@ npm test                 # pruebas de todos los espacios de trabajo
 
 Se definen en un único archivo `.env` en la raíz del repositorio, que **se crea a mano en cada equipo y nunca se sube a git** (tampoco una plantilla). Todas son opcionales salvo `DATABASE_URL` cuando se use la base de datos.
 
-| Variable                                                               | Valor por defecto                 | Para qué                                                                                                                                           |
-| ---------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                         | (ninguno)                         | Conexión a PostgreSQL: `postgres://postgres:<clave>@localhost:5432/<nombre>`.                                                                      |
-| `PORT`                                                                 | `3000`                            | Puerto de la API.                                                                                                                                  |
-| `CORS_ORIGIN`                                                          | `http://localhost:5173`           | Orígenes permitidos, separados por coma.                                                                                                           |
-| `LOG_LEVEL`                                                            | `info`                            | Nivel de registro de la API.                                                                                                                       |
-| `JWT_SECRET`                                                           | (aleatorio por arranque)          | Secreto (mínimo 32 caracteres) para firmar los tokens de acceso. Sin él las sesiones se pierden al reiniciar la API; en producción es obligatorio. |
-| `ANALYTICS_SECRET`                                                     | (aleatorio por arranque)          | Secreto (mínimo 16 caracteres) con el que se calcula el hash anónimo de sesión de los eventos.                                                     |
-| `WEB_URL`                                                              | primer `CORS_ORIGIN`              | Dirección del frontend para los enlaces de los correos (recuperar contraseña). En desarrollo el correo se imprime en la consola de la API.         |
-| `SUPPORT_WHATSAPP_E164`                                                | (ninguno)                         | Número de soporte por WhatsApp de la plataforma (`+573XXXXXXXXX`); lo entrega `GET /support`.                                                      |
-| `STORAGE_DIR`                                                          | `storage/` en la raíz             | Carpeta donde la API guarda las fotos que suben los vendedores (ignorada por git).                                                                 |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | (ninguno)                         | Si están las tres, las fotos se guardan en Cloudinary en vez del disco. Ver "Servicios externos".                                                  |
-| `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME`                   | (ninguno), (ninguno), `PcBuilder` | Con la clave y el remitente verificado en Brevo, los correos se envían de verdad. Ver "Servicios externos".                                        |
-| `NODE_ENV`                                                             | `development`                     | Entorno de ejecución.                                                                                                                              |
-| `VITE_USE_MOCKS`                                                       | `false`                           | `true` hace que el navegador use los datos simulados (MSW) en vez de la API.                                                                       |
+| Variable                                                               | Valor por defecto                      | Para qué                                                                                                                                           |
+| ---------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                         | (ninguno)                              | Conexión a PostgreSQL: `postgres://postgres:<clave>@localhost:5432/<nombre>`.                                                                      |
+| `PORT`                                                                 | `3000`                                 | Puerto de la API.                                                                                                                                  |
+| `CORS_ORIGIN`                                                          | `http://localhost:5173`                | Orígenes permitidos, separados por coma.                                                                                                           |
+| `LOG_LEVEL`                                                            | `info`                                 | Nivel de registro de la API.                                                                                                                       |
+| `JWT_SECRET`                                                           | (aleatorio por arranque)               | Secreto (mínimo 32 caracteres) para firmar los tokens de acceso. Sin él las sesiones se pierden al reiniciar la API; en producción es obligatorio. |
+| `ANALYTICS_SECRET`                                                     | (aleatorio por arranque)               | Secreto (mínimo 16 caracteres) con el que se calcula el hash anónimo de sesión de los eventos.                                                     |
+| `WEB_URL`                                                              | primer `CORS_ORIGIN`                   | Dirección del frontend para los enlaces de los correos (recuperar contraseña). En desarrollo el correo se imprime en la consola de la API.         |
+| `SUPPORT_WHATSAPP_E164`                                                | (ninguno)                              | Número de soporte por WhatsApp de la plataforma (`+573XXXXXXXXX`); lo entrega `GET /support`.                                                      |
+| `STORAGE_DIR`                                                          | `storage/` en la raíz                  | Carpeta donde la API guarda las fotos que suben los vendedores (ignorada por git).                                                                 |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | (ninguno)                              | Si están las tres, las fotos se guardan en Cloudinary en vez del disco. Ver "Servicios externos".                                                  |
+| `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME`                   | (ninguno), (ninguno), `PcBuilder`      | Con la clave y el remitente verificado en Brevo, los correos se envían de verdad. Ver "Servicios externos".                                        |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`                     | (ninguno), `465`, (ninguno), (ninguno) | Correo por SMTP (Gmail con contraseña de aplicación u otro servidor). Ver "Servicios externos".                                                    |
+| `NODE_ENV`                                                             | `development`                          | Entorno de ejecución.                                                                                                                              |
+| `VITE_USE_MOCKS`                                                       | `false`                                | `true` hace que el navegador use los datos simulados (MSW) en vez de la API.                                                                       |
 
 ### Cómo crear tu `.env`
 
@@ -74,7 +75,19 @@ CLOUDINARY_API_KEY=123456789012345
 CLOUDINARY_API_SECRET=tu_secreto
 ```
 
-**Correo: [Brevo](https://www.brevo.com).** El plan gratuito permite 300 correos al día y no pide dominio propio. Crea la cuenta, genera una clave en _SMTP y API → Claves de API_, agrega tu correo en _Remitentes_ y confírmalo con el mensaje que te llega:
+**Correo por SMTP (recomendado, sin dominio): Gmail.** Activa la verificación en dos pasos en tu cuenta de Google, crea una _contraseña de aplicación_ (Cuenta de Google → Seguridad → Contraseñas de aplicaciones) y agrega al `.env`:
+
+```
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=tu_correo@gmail.com
+SMTP_PASS=la contraseña de aplicación de 16 letras
+MAIL_FROM_NAME=PcBuilder
+```
+
+El remitente es `SMTP_USER` salvo que definas `MAIL_FROM_EMAIL`. Gmail permite unos 500 correos al día en cuentas personales. Sirve cualquier otro servidor SMTP (Mailjet, SMTP2GO…) con su host, puerto (465 TLS directo; 587 STARTTLS), usuario y clave. Si están `SMTP_HOST` y `BREVO_API_KEY`, gana SMTP.
+
+**Correo con [Brevo](https://www.brevo.com) (alternativa).** El plan gratuito permite 300 correos al día y no pide dominio propio. Crea la cuenta, genera una clave en _SMTP y API → Claves de API_, agrega tu correo en _Remitentes_ y confírmalo con el mensaje que te llega:
 
 ```
 BREVO_API_KEY=xkeysib-...

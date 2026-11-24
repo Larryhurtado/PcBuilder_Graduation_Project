@@ -33,6 +33,12 @@ const schema = z
     // envían correos reales; sin ellas el mensaje se imprime en la consola de la API.
     BREVO_API_KEY: z.string().min(1).optional(),
     MAIL_FROM_EMAIL: z.string().email().optional(),
+    // Correo por SMTP (Gmail con contraseña de aplicación, Mailjet, SMTP2GO…): sin dominio propio.
+    // Con SMTP_HOST, SMTP_USER y SMTP_PASS se envían correos reales. Si están Brevo y SMTP, gana SMTP.
+    SMTP_HOST: z.string().min(1).optional(),
+    SMTP_PORT: z.coerce.number().int().positive().default(465),
+    SMTP_USER: z.string().min(1).optional(),
+    SMTP_PASS: z.string().min(1).optional(),
     MAIL_FROM_NAME: z.string().min(1).max(60).default('PcBuilder'),
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.JWT_SECRET, {
@@ -50,6 +56,14 @@ const schema = z
         'Cloudinary necesita CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET juntas',
     },
   )
+  .refine((env) => !env.SMTP_HOST || (env.SMTP_USER && env.SMTP_PASS), {
+    path: ['SMTP_HOST'],
+    message: 'El correo por SMTP necesita SMTP_HOST, SMTP_USER y SMTP_PASS juntas',
+  })
+  .refine((env) => !env.SMTP_HOST || env.MAIL_FROM_EMAIL || env.SMTP_USER?.includes('@'), {
+    path: ['MAIL_FROM_EMAIL'],
+    message: 'Con SMTP_HOST hace falta MAIL_FROM_EMAIL (o que SMTP_USER sea un correo)',
+  })
   .refine((env) => !env.BREVO_API_KEY || env.MAIL_FROM_EMAIL, {
     path: ['MAIL_FROM_EMAIL'],
     message: 'Con BREVO_API_KEY hace falta MAIL_FROM_EMAIL (el remitente verificado en Brevo)',

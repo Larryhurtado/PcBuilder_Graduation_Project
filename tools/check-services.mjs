@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBrevoEmail } from '../apps/api/src/kernel/brevo.js';
+import { createSmtpEmail } from '../apps/api/src/kernel/smtp.js';
 import { createCloudinaryStorage } from '../apps/api/src/kernel/cloudinary.js';
 import { loadConfig } from '../apps/api/src/kernel/config.js';
 
@@ -76,11 +77,51 @@ if (!config.CLOUDINARY_CLOUD_NAME) {
   }
 }
 
-console.log('\nBrevo (correo)');
-if (!config.BREVO_API_KEY) {
+console.log(
+  config.SMTP_HOST ? '\nCorreo por SMTP' : config.BREVO_API_KEY ? '\nBrevo (correo)' : '\nCorreo',
+);
+if (config.SMTP_HOST) {
+  const mailer = createSmtpEmail({
+    host: config.SMTP_HOST,
+    port: config.SMTP_PORT,
+    user: config.SMTP_USER,
+    pass: config.SMTP_PASS,
+    fromEmail: config.MAIL_FROM_EMAIL ?? config.SMTP_USER,
+    fromName: config.MAIL_FROM_NAME,
+  });
+  try {
+    await mailer.verify();
+    ok(`conexión y credenciales correctas (${config.SMTP_HOST}:${config.SMTP_PORT})`);
+  } catch (error) {
+    fail(`${error.message}`);
+    console.log(
+      '    Con Gmail: SMTP_HOST=smtp.gmail.com, SMTP_PORT=465, SMTP_USER=tu correo y SMTP_PASS la contraseña de aplicación (no la de tu cuenta).',
+    );
+  }
+  const sendIndex = process.argv.indexOf('--send');
+  if (sendIndex !== -1) {
+    const to = process.argv[sendIndex + 1];
+    if (!to?.includes('@')) {
+      fail('Uso: npm run check:services -- --send correo@donde.quieras');
+    } else {
+      try {
+        await mailer.send({
+          to,
+          subject: 'Prueba de correo de PcBuilder',
+          text: 'Si lees esto, el envío de correos de PcBuilder funciona.',
+        });
+        ok(`correo de prueba enviado a ${to}`);
+      } catch (error) {
+        fail(error.message);
+      }
+    }
+  } else {
+    console.log('  (para probar un envío real: npm run check:services -- --send tu@correo.com)');
+  }
+} else if (!config.BREVO_API_KEY) {
   console.log('  — sin configurar: el correo se imprime en la consola de la API.');
   console.log(
-    '    Para activarlo agrega al .env: BREVO_API_KEY y MAIL_FROM_EMAIL (remitente verificado en Brevo).',
+    '    Para activarlo agrega al .env las variables SMTP_* (Gmail) o BREVO_API_KEY y MAIL_FROM_EMAIL.',
   );
 } else {
   const headers = { 'api-key': config.BREVO_API_KEY, accept: 'application/json' };
