@@ -78,7 +78,7 @@ export default function CsvDialog({ open, onClose, userId, canImport }) {
       {
         onSuccess: (result) => {
           notify({
-            message: `Inventario actualizado: ${result.created} nuevas y ${result.updated} existentes revisadas.`,
+            message: `Inventario actualizado: ${result.created} ${result.created === 1 ? 'nueva' : 'nuevas'} y ${result.updated} ${result.updated === 1 ? 'modificada' : 'modificadas'}.`,
           });
           close();
         },
@@ -202,22 +202,38 @@ export default function CsvDialog({ open, onClose, userId, canImport }) {
               <p role="status" className="flex items-start gap-2 text-body-md text-on-surface">
                 <Icon name="check_circle" className="mt-0.5 text-[20px] text-compatible" />
                 <span>
-                  {picked.name} está listo: {picked.result.total}{' '}
-                  {picked.result.total === 1 ? 'fila' : 'filas'}.{' '}
-                  <strong className="font-semibold">{picked.result.created}</strong>{' '}
-                  {picked.result.created === 1 ? 'oferta nueva' : 'ofertas nuevas'} y{' '}
-                  <strong className="font-semibold">{picked.result.updated}</strong>{' '}
-                  {picked.result.updated === 1 ? 'que ya existe' : 'que ya existen'} en tu
-                  inventario (las que no cambiaron quedan igual).
+                  {picked.result.created + picked.result.updated === 0 ? (
+                    <>
+                      {picked.name} no trae cambios:{' '}
+                      {picked.result.total === 1
+                        ? 'su única fila coincide'
+                        : `sus ${picked.result.total} filas coinciden`}{' '}
+                      con tu inventario.
+                    </>
+                  ) : (
+                    <>
+                      {picked.name} está listo: {picked.result.total}{' '}
+                      {picked.result.total === 1 ? 'fila' : 'filas'}.{' '}
+                      <strong className="font-semibold">{picked.result.created}</strong>{' '}
+                      {picked.result.created === 1 ? 'oferta nueva' : 'ofertas nuevas'},{' '}
+                      <strong className="font-semibold">{picked.result.updated}</strong> con cambios
+                      y <strong className="font-semibold">{picked.result.unchanged}</strong> sin
+                      cambios.
+                    </>
+                  )}
                 </span>
               </p>
               <button
                 type="button"
                 onClick={handleImport}
-                disabled={importer.isPending}
+                disabled={importer.isPending || picked.result.created + picked.result.updated === 0}
                 className={primary}
               >
-                {importer.isPending ? 'Importando…' : 'Importar al inventario'}
+                {importer.isPending
+                  ? 'Importando…'
+                  : picked.result.created + picked.result.updated === 0
+                    ? 'Sin cambios que importar'
+                    : 'Importar al inventario'}
               </button>
             </div>
           )}

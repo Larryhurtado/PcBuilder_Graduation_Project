@@ -117,7 +117,7 @@ describe('Carga masiva: importar', () => {
     const { box, user } = await openDialog();
     await pick(box, user, csvFile(row(first, { priceCop: 910000 })));
     expect(await box.findByRole('status')).toHaveTextContent(
-      'inventario.csv está listo: 1 fila. 0 ofertas nuevas y 1 que ya existe en tu inventario (las que no cambiaron quedan igual).',
+      'inventario.csv está listo: 1 fila. 0 ofertas nuevas, 1 con cambios y 0 sin cambios.',
     );
     expect(box.getByRole('button', { name: 'Importar al inventario' })).toBeEnabled();
   });
@@ -127,7 +127,7 @@ describe('Carga masiva: importar', () => {
     await pick(box, user, csvFile(row(first, { priceCop: 910000, stock: 4, sku: 'SKU-9' })));
     await user.click(await box.findByRole('button', { name: 'Importar al inventario' }));
     expect(
-      await screen.findByText('Inventario actualizado: 0 nuevas y 1 existentes revisadas.'),
+      await screen.findByText('Inventario actualizado: 0 nuevas y 1 modificada.'),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await screen.findAllByText(/910\.000/)).not.toHaveLength(0);
@@ -218,7 +218,7 @@ describe('Carga masiva: importar', () => {
     server.use(
       http.post(route('/seller/offers/import'), ({ request }) =>
         new URL(request.url).searchParams.get('dryRun') === 'true'
-          ? HttpResponse.json({ dryRun: true, total: 1, created: 0, updated: 1 })
+          ? HttpResponse.json({ dryRun: true, total: 1, created: 0, updated: 1, unchanged: 0 })
           : HttpResponse.json(
               { code: 'RATE_LIMITED', message: 'x', details: null, requestId: 'r' },
               { status: 429 },
@@ -279,5 +279,91 @@ describe('Carga masiva: errores en español (H-011)', () => {
     expect(
       await within(await box.findByRole('table')).findByText('Falta la columna componentId.'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('Carga masiva: nuevas, con cambios y sin cambios', () => {
+  // La fila tal como ya está guardada la primera oferta del vendedor de prueba
+  const same = (offer) =>
+    [
+      offer.component.id,
+      offer.component.displayName,
+      offer.component.brand,
+      offer.component.category,
+      offer.condition,
+      offer.priceCop,
+      offer.warrantyMonths,
+      '',
+      '',
+      'active',
+      '',
+    ].join(',');
+
+  it('separa lo que cambia de lo que ya coincide con el inventario', async () => {
+    const { box, user } = await openDialog();
+    await pick(box, user, csvFile(same(first), row(mine[1], { priceCop: 777777 })));
+    expect(await box.findByRole('status')).toHaveTextContent(
+      'inventario.csv está listo: 2 filas. 0 ofertas nuevas, 1 con cambios y 1 sin cambios.',
+    );
+    expect(box.getByRole('button', { name: 'Importar al inventario' })).toBeEnabled();
+  });
+
+  it('un archivo idéntico al inventario avisa que no trae cambios y no deja importar', async () => {
+    const { box, user } = await openDialog();
+    await pick(box, user, csvFile(same(first)));
+    expect(await box.findByRole('status')).toHaveTextContent(
+      'inventario.csv no trae cambios: su única fila coincide con tu inventario.',
+    );
+    expect(box.getByRole('button', { name: 'Sin cambios que importar' })).toBeDisabled();
+  });
+
+  it('al importar solo avisa de lo que se modificó', async () => {
+    const { box, user } = await openDialog();
+    await pick(box, user, csvFile(same(first), row(mine[1], { priceCop: 777777 })));
+    await user.click(await box.findByRole('button', { name: 'Importar al inventario' }));
+    expect(
+      await screen.findByText('Inventario actualizado: 0 nuevas y 1 modificada.'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('Carga masiva: errores con código y mensaje en español de la API', () => {
+  it('muestra el mensaje en español que manda la API, con su fila y columna', async () => {
+    const { box, user } = await openDialog();
+    await pick(box, user, csvFile(row(first), row(mine[1], { priceCop: -5 })));
+    const table = within(await box.findByRole('table'));
+    expect(table.getByText('El precio debe ser mayor que 0.')).toBeInTheDocument();
+    expect(table.getByText('priceCop')).toBeInTheDocument();
+    expect(table.getByText('3')).toBeInTheDocument();
+  });
+
+  it('un error sin columna (nulo) se muestra con un guion', async () => {
+    server.use(
+      http.post(route('/seller/offers/import'), () =>
+        HttpResponse.json(
+          {
+            code: 'VALIDATION_ERROR',
+            message: 'x',
+            details: {
+              errors: [
+                {
+                  line: 4,
+                  column: null,
+                  code: 'DUPLICATE_ROW',
+                  message: 'Esta fila repite un producto del archivo.',
+                },
+              ],
+            },
+            requestId: 'r',
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    const { box, user } = await openDialog();
+    await pick(box, user, csvFile(row(first)));
+    const table = within(await box.findByRole('table'));
+    expect(table.getByText('Esta fila repite un producto del archivo.')).toBeInTheDocument();
+    expect(table.getByText('—')).toBeInTheDocument();
   });
 });
