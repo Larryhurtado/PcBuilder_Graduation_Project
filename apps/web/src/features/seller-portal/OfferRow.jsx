@@ -8,11 +8,13 @@ import PriceCell from './PriceCell.jsx';
 import StockCell from './StockCell.jsx';
 
 /** Columnas de la tabla en pantallas grandes; en el celular cada oferta es una tarjeta. */
-export const COLUMNS = 'lg:grid-cols-[minmax(0,3fr)_5.5rem_14rem_7rem_9.5rem_6rem]';
+// La tabla de columnas solo desde 1280 px (con el menú lateral del portal en 1024 px no cabe): por
+// debajo cada oferta es una tarjeta. La garantía va debajo de la condición para darle ancho al nombre.
+export const COLUMNS = 'xl:grid-cols-[minmax(0,1fr)_8.5rem_12.5rem_9rem_6rem]';
 
 function Label({ children }) {
   return (
-    <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-outline lg:hidden">
+    <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-outline xl:hidden">
       {children}
     </span>
   );
@@ -41,9 +43,9 @@ export default function OfferRow({
 
   return (
     <li
-      className={`grid gap-space-sm rounded-2xl bg-surface-container p-space-md lg:items-center lg:gap-space-md lg:rounded-none lg:bg-transparent lg:px-space-lg lg:py-space-sm ${COLUMNS}`}
+      className={`grid gap-space-sm md:grid-cols-2 rounded-2xl bg-surface-container p-space-md xl:items-center xl:gap-space-md xl:rounded-none xl:bg-transparent xl:px-space-lg xl:py-space-sm ${COLUMNS}`}
     >
-      <div className="flex min-w-0 items-center gap-space-sm">
+      <div className="flex min-w-0 items-center gap-space-sm md:col-span-2 xl:col-span-1">
         <OfferThumb
           offer={offer}
           className={active ? 'h-12 w-12 text-primary' : 'h-12 w-12 text-outline'}
@@ -64,6 +66,9 @@ export default function OfferRow({
       <div>
         <Label>Condición</Label>
         <ConditionChip condition={offer.condition} />
+        <span className="tnum mt-1 hidden text-body-sm text-on-surface-variant xl:block">
+          {formatWarranty(offer.warrantyMonths)}
+        </span>
       </div>
 
       <div>
@@ -71,7 +76,7 @@ export default function OfferRow({
         <PriceCell offer={offer} canEdit={canEdit} onSave={onSavePrice} />
       </div>
 
-      <div>
+      <div className="xl:hidden">
         <Label>Garantía</Label>
         <span className="tnum text-body-sm text-on-surface-variant">
           {formatWarranty(offer.warrantyMonths)}
@@ -128,7 +133,7 @@ export default function OfferRow({
         </button>
       </div>
 
-      <div className="flex items-center gap-1 lg:justify-end">
+      <div className="flex items-center gap-1 md:col-span-2 xl:col-span-1 xl:justify-end">
         {canEdit ? (
           <Link
             to={`/vendedor/publicar?editar=${offer.offerId}`}

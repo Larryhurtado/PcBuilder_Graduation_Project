@@ -1,5 +1,5 @@
 import { imageMimeTypes, MAX_IMAGE_BYTES } from '@hw/contracts';
-import { parsePrice } from './PriceCell.jsx';
+import { parsePrice, priceProblem } from './PriceCell.jsx';
 
 export const MAX_PHOTOS = 5;
 
@@ -66,7 +66,7 @@ export function stepErrors(step, draft) {
   }
   if (step === 1) {
     if (parsePrice(draft.price) === null) {
-      errors.price = 'Escribe un precio entero mayor que 0, sin decimales';
+      errors.price = priceProblem(draft.price);
     }
     if (parseWarranty(draft.warranty) === null) {
       errors.warranty = 'Escribe los meses de garantía, entre 0 y 120';
