@@ -1,4 +1,5 @@
 import { imageMimeTypes, MAX_IMAGE_BYTES } from '@hw/contracts';
+import { parseWholeNumber } from '../../shared/lib/numbers.js';
 import { parsePrice, priceProblem } from './PriceCell.jsx';
 
 export const MAX_PHOTOS = 5;
@@ -45,11 +46,10 @@ export const SKU_MAX = 60;
  * @returns {number | null | undefined}
  */
 export function parseStock(text) {
-  const clean = String(text).trim().replace(/\./g, '');
-  if (clean === '') return null;
-  if (!/^\d+$/.test(clean)) return undefined;
-  const value = Number(clean);
-  return value <= STOCK_MAX ? value : undefined;
+  if (String(text).trim() === '') return null;
+  // Un punto que no separa miles ("1.5") no es un entero: no se lee como 15
+  const value = parseWholeNumber(text);
+  return value !== null && value <= STOCK_MAX ? value : undefined;
 }
 
 /**

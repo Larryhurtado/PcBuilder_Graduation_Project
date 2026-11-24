@@ -11,6 +11,9 @@ export function useComponent(id) {
   return useQuery({
     queryKey: ['component', id],
     queryFn: ({ signal }) => getComponent({ id, signal }),
+    // Sin identificador (por ejemplo, en el paso 1 de Publicar, antes de elegir el modelo) no hay
+    // nada que pedir: antes se llamaba a /components/ y daba 404.
+    enabled: Boolean(id),
     retry: retryUnlessNotFound,
   });
 }
@@ -19,6 +22,7 @@ export function useComponentOffers(id) {
   return useQuery({
     queryKey: ['offers', 'component', id],
     queryFn: ({ signal }) => getComponentOffers({ id, signal }),
+    enabled: Boolean(id),
   });
 }
 

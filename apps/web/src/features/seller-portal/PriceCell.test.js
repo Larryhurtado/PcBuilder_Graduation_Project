@@ -25,3 +25,18 @@ describe('priceProblem', () => {
     }
   });
 });
+
+describe('H-018: un decimal no se guarda como otro precio', () => {
+  it('"10.5" y similares no son un precio válido y dicen por qué', () => {
+    for (const text of ['10.5', '1.50', '849999.5', '0.5']) {
+      expect(parsePrice(text)).toBeNull();
+      expect(priceProblem(text)).toMatch(/solo números enteros.*El punto solo separa los miles/);
+    }
+  });
+
+  it('el punto como separador de miles sigue funcionando', () => {
+    expect(parsePrice('1.849.000')).toBe(1849000);
+    expect(parsePrice('849.999')).toBe(849999);
+    expect(parsePrice('10.500')).toBe(10500);
+  });
+});

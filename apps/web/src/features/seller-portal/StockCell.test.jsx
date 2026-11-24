@@ -348,3 +348,67 @@ describe('Existencias: negocio sin verificar', () => {
     await waitFor(() => expect(trigger(4)).toBeDisabled());
   });
 });
+
+describe('Existencias: un decimal no se guarda como otro número (H-018)', () => {
+  it('"1.5" se rechaza y no llama a la API', async () => {
+    withStock(4);
+    const { user } = await open();
+    const box = await openPanel(user);
+    const input = box.getByLabelText(`Nuevas existencias de ${NAME}`);
+    await user.clear(input);
+    await user.type(input, '1.5{Enter}');
+    expect(await box.findByText('Un entero de 0 a 1.000.000')).toBeInTheDocument();
+    expect(patches).toHaveLength(0);
+  });
+
+  it('"1.000" con punto de miles sí se guarda como 1000', async () => {
+    withStock(4);
+    const { user } = await open();
+    const box = await openPanel(user);
+    const input = box.getByLabelText(`Nuevas existencias de ${NAME}`);
+    await user.clear(input);
+    await user.type(input, '1.000{Enter}');
+    await waitFor(() => expect(patches).toEqual([{ stock: 1000 }]));
+  });
+});
+
+describe('Existencias: la campana se actualiza de inmediato (H-023)', () => {
+  it('al bajar el stock, el aviso nuevo aparece sin esperar el sondeo de cada minuto', async () => {
+    withStock(4);
+    let unread = 0;
+    server.use(
+      http.get(route('/seller/notifications'), () =>
+        HttpResponse.json({
+          items: unread
+            ? [
+                {
+                  id: 'e0000000-0000-4000-8000-000000000777',
+                  kind: 'offer_low_stock',
+                  title: 'Poco stock',
+                  body: null,
+                  data: {},
+                  createdAt: new Date().toISOString(),
+                  read: false,
+                },
+              ]
+            : [],
+          unreadCount: unread,
+        }),
+      ),
+      http.patch(route('/seller/offers/:id'), async ({ request }) => {
+        const body = await request.json();
+        unread = 1; // la API genera la notificación al guardar el cambio
+        current = { ...current, ...body, outOfStock: body.stock === 0 };
+        return HttpResponse.json({ offer: current });
+      }),
+    );
+    const { user } = await open();
+    expect(await screen.findByRole('button', { name: 'Notificaciones' })).toBeInTheDocument();
+    const box = await openPanel(user);
+    await user.click(box.getByRole('button', { name: 'Restar 1' }));
+    await user.click(box.getByRole('button', { name: 'Guardar' }));
+    expect(
+      await screen.findByRole('button', { name: 'Notificaciones, 1 sin leer' }),
+    ).toBeInTheDocument();
+  });
+});

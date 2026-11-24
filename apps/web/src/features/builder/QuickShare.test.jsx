@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { demoUsers, signInMock } from '../../mocks/auth.js';
 import { findOffer } from '../../mocks/data.js';
 import { server } from '../../mocks/node.js';
 import { renderApp } from '../../test/utils.jsx';
@@ -124,5 +125,25 @@ describe('Asistente: compartir sin sesión', () => {
     await user.click(copyLink());
     expect(await screen.findByText(/Demasiados intentos/)).toBeInTheDocument();
     expect(copyLink()).toBeEnabled();
+  });
+});
+
+describe('Asistente: aviso de que el armado queda guardado con sesión (H-021)', () => {
+  it('sin sesión el aviso no menciona "Mis armados"', async () => {
+    const { user } = await open();
+    await user.click(exportId());
+    const notice = await screen.findByText(/Enlace copiado\. Código/);
+    expect(notice).not.toHaveTextContent('Mis armados');
+  });
+
+  it('con sesión avisa que el armado también quedó guardado en "Mis armados"', async () => {
+    signInMock(demoUsers[0]);
+    const { user } = await open();
+    await user.click(exportId());
+    expect(
+      await screen.findByText(
+        /Enlace copiado\. Código [A-Za-z0-9]+\. Tu armado también quedó guardado en Mis armados\./,
+      ),
+    ).toBeInTheDocument();
   });
 });

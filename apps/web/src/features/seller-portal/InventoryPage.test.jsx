@@ -810,3 +810,40 @@ describe('Inventario: tabla de escritorio con el nombre más ancho (H-009)', () 
     expect(desktop).toHaveClass('hidden', 'xl:block');
   });
 });
+
+describe('Inventario: un decimal en el precio no se guarda como otro precio (H-018)', () => {
+  const editPrice = async (text) => {
+    const calls = [];
+    server.use(
+      http.patch(route('/seller/offers/:id'), async ({ request }) => {
+        calls.push(await request.clone().json());
+        return undefined;
+      }),
+    );
+    const { user } = await open();
+    await loaded();
+    await user.click(
+      rowOf(first.component.displayName).getByRole('button', { name: /Editar el precio/ }),
+    );
+    const input = screen.getByRole('textbox', { name: /Nuevo precio/ });
+    await user.clear(input);
+    await user.type(input, text);
+    await user.keyboard('{Enter}');
+    return calls;
+  };
+
+  it('"10.5" se rechaza con un mensaje claro y no llama a la API', async () => {
+    const calls = await editPrice('10.5');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /solo números enteros.*El punto solo separa los miles/,
+    );
+    expect(calls).toHaveLength(0);
+    // El campo sigue abierto con lo que se escribió, para corregirlo
+    expect(screen.getByRole('textbox', { name: /Nuevo precio/ })).toHaveValue('10.5');
+  });
+
+  it('"1.849.000" con puntos de miles sí se guarda como 1849000', async () => {
+    const calls = await editPrice('1.849.000');
+    await waitFor(() => expect(calls).toEqual([{ priceCop: 1849000 }]));
+  });
+});

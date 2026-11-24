@@ -74,6 +74,9 @@ export function useOfferActions(userId) {
   const settle = () => {
     queryClient.invalidateQueries({ queryKey: key });
     queryClient.invalidateQueries({ queryKey: ['seller', userId, 'analytics'] });
+    // Bajar las existencias puede generar un aviso de poco stock o de agotada: se pide ya, sin
+    // esperar el sondeo de cada minuto
+    queryClient.invalidateQueries({ queryKey: ['seller', userId, 'notifications'] });
   };
 
   const status = useMutation({
@@ -188,6 +191,7 @@ export function usePublishOffer(userId) {
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ['seller', userId, 'offers'] });
       client.invalidateQueries({ queryKey: ['seller', userId, 'analytics'] });
+      client.invalidateQueries({ queryKey: ['seller', userId, 'notifications'] });
     },
   });
 }
@@ -245,6 +249,7 @@ export function useImportCsv(userId) {
       if (result.dryRun) return;
       queryClient.invalidateQueries({ queryKey: ['seller', userId, 'offers'] });
       queryClient.invalidateQueries({ queryKey: ['seller', userId, 'analytics'] });
+      queryClient.invalidateQueries({ queryKey: ['seller', userId, 'notifications'] });
     },
   });
 }
