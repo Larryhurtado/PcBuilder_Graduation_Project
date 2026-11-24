@@ -439,3 +439,18 @@ describe('Asistente de ensamblaje: enlaces a la ficha y a la tienda', () => {
     expect(within(slot('Procesador')).queryByRole('link')).not.toBeInTheDocument();
   });
 });
+
+describe('Asistente de ensamblaje: enlaces con zona táctil amplia (H-016)', () => {
+  it('los enlaces de la pieza, la tienda y "Tu armado" ensanchan su zona táctil sin mover el diseño', () => {
+    setParts({ cpu: findOffer('AMD Ryzen 5 7600', tecno) });
+    renderApp('/armador');
+    const card = within(slot('Procesador'));
+    expect(card.getByRole('link', { name: /TecnoPasarela Cali/ })).toHaveClass('py-3', '-my-2.5');
+    expect(card.getByRole('link', { name: 'AMD Ryzen 5 7600' })).toHaveClass('py-1.5', '-my-1.5');
+    const side = within(screen.getByRole('region', { name: 'Tu armado' }));
+    expect(side.getAllByRole('link', { name: /AMD Ryzen 5 7600/ })[0]).toHaveClass(
+      'py-2.5',
+      '-my-2.5',
+    );
+  });
+});

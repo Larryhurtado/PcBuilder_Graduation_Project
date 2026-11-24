@@ -209,3 +209,15 @@ describe('Guardar armado: errores', () => {
     expect(await dialog.findByRole('alert')).toHaveTextContent(/No pudimos conectar/);
   });
 });
+
+describe('Guardar armado: error del nombre anunciado (H-006)', () => {
+  it('el mensaje de nombre vacío es una alerta, para lectores de pantalla', async () => {
+    const { user, dialog } = await open();
+    await user.clear(dialog.getByLabelText(/Nombre/));
+    await user.click(dialog.getByRole('button', { name: /Guardar armado/ }));
+    const alert = await dialog.findByRole('alert');
+    expect(alert).toHaveTextContent('Escribe un nombre para tu armado');
+    expect(dialog.getByLabelText(/Nombre/)).toHaveAttribute('aria-invalid', 'true');
+    expect(dialog.getByLabelText(/Nombre/)).toHaveAttribute('aria-describedby', alert.id);
+  });
+});

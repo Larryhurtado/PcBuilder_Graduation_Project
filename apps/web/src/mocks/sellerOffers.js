@@ -258,6 +258,7 @@ export function createSellerOffersHandlers(guard) {
       }
       let created = 0;
       let updated = 0;
+      let unchanged = 0;
       const now = new Date().toISOString();
       for (const row of parsed.rows) {
         const existing = offers.find(
@@ -266,9 +267,6 @@ export function createSellerOffersHandlers(guard) {
             offer.component.id === row.componentId &&
             offer.condition === row.condition,
         );
-        if (existing) updated += 1;
-        else created += 1;
-        if (dryRun) continue;
         const fields = {
           priceCop: row.priceCop,
           warrantyMonths: row.warrantyMonths,
@@ -277,6 +275,13 @@ export function createSellerOffersHandlers(guard) {
           status: row.status,
           description: row.description,
         };
+        if (!existing) created += 1;
+        else if (
+          Object.entries(fields).every(([key, value]) => (existing[key] ?? null) === value)
+        ) {
+          unchanged += 1;
+        } else updated += 1;
+        if (dryRun) continue;
         if (existing) replace(existing, fields);
         else {
           const component = components.find((item) => item.id === row.componentId);
@@ -302,7 +307,7 @@ export function createSellerOffersHandlers(guard) {
           ];
         }
       }
-      return HttpResponse.json({ dryRun, total: parsed.rows.length, created, updated });
+      return HttpResponse.json({ dryRun, total: parsed.rows.length, created, updated, unchanged });
     }),
 
     http.get(api('/seller/offers'), ({ request }) => {
@@ -366,6 +371,49 @@ export function createSellerOffersHandlers(guard) {
   ];
 }
 
+/** Códigos y mensajes en español por columna, como los de la API (import-errors.js). */
+const ISSUES = {
+  componentId: [
+    'INVALID_COMPONENT_ID',
+    'El identificador del producto no es válido (debe ser el componentId del catálogo).',
+  ],
+  condition: ['INVALID_CONDITION', 'El estado debe ser "new" (nuevo) o "used" (usado).'],
+  warrantyMonths: [
+    'INVALID_WARRANTY',
+    'La garantía debe ser un número entero de meses entre 0 y 120.',
+  ],
+  stock: [
+    'INVALID_STOCK',
+    'Las existencias deben ser un número entero entre 0 y 1.000.000 (vacío = sin control).',
+  ],
+  sku: ['INVALID_SKU', 'El SKU debe tener entre 1 y 60 caracteres.'],
+  status: ['INVALID_STATUS', 'El estado de publicación debe ser "active", "paused" o "draft".'],
+  description: ['INVALID_DESCRIPTION', 'La descripción admite hasta 1000 caracteres.'],
+};
+
+function describeIssue(column, raw) {
+  if (raw[column] === undefined && column) {
+    return {
+      column,
+      code: 'REQUIRED',
+      message: `Falta el dato obligatorio de la columna ${column}.`,
+    };
+  }
+  if (column === 'priceCop') {
+    return {
+      column,
+      code: 'INVALID_PRICE',
+      message:
+        typeof raw.priceCop === 'number' && raw.priceCop <= 0
+          ? 'El precio debe ser mayor que 0.'
+          : 'El precio debe ser un número entero en pesos, sin puntos, comas ni símbolos.',
+    };
+  }
+  const known = ISSUES[column];
+  if (known) return { column, code: known[0], message: known[1] };
+  return { column: column || null, code: 'INVALID_VALUE', message: 'El valor no es válido.' };
+}
+
 /** Una celda del CSV: entre comillas si lleva coma, comillas o saltos de línea. */
 const csvCell = (value) => {
   const text = String(value ?? '');
@@ -413,16 +461,29 @@ function parseImport(text) {
   const [header, ...body] = splitCsv(text);
   const errors = [];
   if (!header) {
-    return { rows: [], errors: [{ line: 1, column: '', message: 'El archivo está vacío.' }] };
+    return {
+      rows: [],
+      errors: [{ line: 1, column: null, code: 'REQUIRED', message: 'El archivo está vacío.' }],
+    };
   }
   const names = header.map((name) => name.trim());
   for (const required of ['componentId', 'condition', 'priceCop']) {
     if (!names.includes(required)) {
-      errors.push({ line: 1, column: required, message: `Falta la columna ${required}.` });
+      errors.push({
+        line: 1,
+        column: required,
+        code: 'REQUIRED',
+        message: `Falta la columna ${required}.`,
+      });
     }
   }
   if (body.length > MAX_IMPORT_ROWS) {
-    errors.push({ line: 1, column: '', message: `Máximo ${MAX_IMPORT_ROWS} filas.` });
+    errors.push({
+      line: 1,
+      column: null,
+      code: 'INVALID_VALUE',
+      message: `Máximo ${MAX_IMPORT_ROWS} filas.`,
+    });
   }
   if (errors.length > 0) return { rows: [], errors };
   const rows = [];
@@ -439,7 +500,7 @@ function parseImport(text) {
     if (result.success) rows.push(result.data);
     else {
       for (const issue of result.error.issues) {
-        errors.push({ line, column: String(issue.path[0] ?? ''), message: issue.message });
+        errors.push({ line, ...describeIssue(String(issue.path[0] ?? ''), raw) });
       }
     }
   });

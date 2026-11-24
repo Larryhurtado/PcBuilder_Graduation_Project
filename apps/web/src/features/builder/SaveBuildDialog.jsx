@@ -144,6 +144,7 @@ function SaveForm({ parts, conflicts, onClose }) {
         {nameError && (
           <p
             id="nombre-armado-error"
+            role="alert"
             className="flex items-center gap-1 text-body-sm text-incompatible"
           >
             <Icon name="error" className="text-[16px]" />

@@ -8,7 +8,8 @@ export const percent = new Intl.NumberFormat('es-CO', {
 });
 
 /** Superficie de una tarjeta del portal. */
-export const card = 'rounded-2xl bg-surface-container p-space-lg';
+// min-w-0: dentro de una rejilla la tarjeta se encoge en vez de ensancharse con un nombre largo
+export const card = 'min-w-0 rounded-2xl bg-surface-container p-space-lg';
 
 /** Cambio contra el periodo anterior, con flecha y signo (no solo color). */
 export function Delta({ current, previous }) {

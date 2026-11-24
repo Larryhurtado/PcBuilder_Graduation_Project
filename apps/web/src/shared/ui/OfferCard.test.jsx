@@ -252,3 +252,13 @@ describe('OfferCard: la tienda lleva a su perfil', () => {
     expect(screen.getByRole('link', { name: 'TecnoPasarela Cali' }).className).toContain('z-10');
   });
 });
+
+describe('OfferCard: zona táctil del enlace de la tienda (H-016)', () => {
+  it('el nombre de la tienda tiene una zona táctil mayor que su texto', () => {
+    renderWithProviders(<OfferCard offer={ryzen} />);
+    expect(screen.getByRole('link', { name: 'TecnoPasarela Cali' })).toHaveClass(
+      'py-2.5',
+      '-my-2.5',
+    );
+  });
+});

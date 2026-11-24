@@ -24,6 +24,34 @@ export function fileProblem(file) {
   return null;
 }
 
+/** Qué se espera en cada columna, en palabras de quien edita el archivo en Excel. */
+const COLUMN_RULES = {
+  componentId: 'El componentId no es válido: usa el que trae el archivo que descargaste.',
+  condition: 'La condición debe ser new (nuevo) o used (usado).',
+  priceCop: 'El precio debe ser un número entero mayor que 0, sin puntos ni decimales.',
+  warrantyMonths: 'La garantía debe ser un número entero de meses, de 0 a 120.',
+  stock: 'Las existencias deben ser un número entero de 0 a 1.000.000, o dejarse vacías.',
+  sku: 'El SKU no puede pasar de 60 caracteres.',
+  status: 'El estado debe ser active (activa), paused (pausada) o draft (borrador).',
+  description: 'La descripción no puede pasar de 1.000 caracteres.',
+};
+
+/** Los textos técnicos de la validación llegan en inglés: "Invalid input: expected number…". */
+const TECHNICAL =
+  /^(invalid|too (small|big)|required|expected|unrecognized|string must|number must)/i;
+
+/**
+ * El motivo de una fila del CSV en español. Si el servidor ya lo mandó en español se respeta; si
+ * llega el texto técnico de la validación (en inglés) se cambia por lo que se espera en esa
+ * columna, que es lo que el vendedor puede corregir.
+ * @param {string} column
+ * @param {string} message
+ */
+export function translateCsvIssue(column, message) {
+  if (!TECHNICAL.test(message.trim())) return message;
+  return COLUMN_RULES[column] ?? 'El valor de esta columna no es válido.';
+}
+
 /**
  * Qué mostrar cuando falla una importación: las filas con error que reporta la API (línea, columna
  * y motivo) o un mensaje general.
@@ -41,7 +69,7 @@ export function describeImportError(error) {
         .map((row) => ({
           line: Number(row.line) || 0,
           column: typeof row.column === 'string' ? row.column : '',
-          message: row.message,
+          message: translateCsvIssue(typeof row.column === 'string' ? row.column : '', row.message),
         }))
     : [];
   if (rows.length > 0) {

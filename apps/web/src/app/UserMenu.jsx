@@ -55,9 +55,12 @@ export default function UserMenu({ user }) {
         aria-controls="menu-usuario"
         aria-label="Mi cuenta"
         title={user.fullName}
-        className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-on-primary outline-offset-2 transition-shadow hover:ring-2 hover:ring-primary/40 aria-expanded:ring-2 aria-expanded:ring-primary/60 motion-reduce:transition-none"
+        className="group flex h-11 w-11 items-center justify-center rounded-full outline-offset-0 motion-reduce:transition-none"
       >
-        <Icon name="person" className="text-[18px]" />
+        {/* El círculo se ve de 32 px; la zona táctil del botón es de 44 px */}
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-on-primary transition-shadow group-hover:ring-2 group-hover:ring-primary/40 group-aria-expanded:ring-2 group-aria-expanded:ring-primary/60 motion-reduce:transition-none">
+          <Icon name="person" className="text-[18px]" />
+        </span>
       </button>
 
       {open && (

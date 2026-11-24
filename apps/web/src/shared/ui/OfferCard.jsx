@@ -85,7 +85,7 @@ export default function OfferCard({ offer, favorite = null, actions = null }) {
             <Link
               to={`/tiendas/${store.id}`}
               title={`Ver el perfil de ${store.name}`}
-              className="relative z-10 truncate font-medium underline-offset-2 hover:text-primary hover:underline"
+              className="relative z-10 -my-2.5 truncate py-2.5 font-medium underline-offset-2 hover:text-primary hover:underline"
             >
               {store.name}
             </Link>

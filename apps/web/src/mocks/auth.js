@@ -10,6 +10,7 @@ import {
   updateMeBodySchema,
 } from '@hw/contracts';
 import { http, HttpResponse } from 'msw';
+import { SESSION_HINT_KEY } from '../shared/session/store.js';
 
 export const demoUsers = [
   {
@@ -91,6 +92,8 @@ export function resetMockAuth() {
 /** Deja una sesión simulada abierta, como si ya hubiera una cookie de refresco (para pruebas). */
 export function signInMock(user = demoUsers[0]) {
   current = user;
+  // El navegador ya inició sesión antes: sin esta marca la app no pediría restaurarla
+  localStorage.setItem(SESSION_HINT_KEY, '1');
   return authResponse(user);
 }
 
