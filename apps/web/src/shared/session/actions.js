@@ -1,13 +1,30 @@
 import { authResponseSchema, convertResponseSchema, meResponseSchema } from '@hw/contracts';
 import { apiFetch } from '../api/client.js';
 import { refreshSession } from './refresh.js';
-import { getAccessToken, resetSessionStore, setAuthenticated, setGuest } from './store.js';
+import {
+  getAccessToken,
+  hasSessionHint,
+  resetSessionStore,
+  setAuthenticated,
+  setGuest,
+} from './store.js';
 
 let bootstrapPromise = null;
 
-/** Al cargar la app: intenta restaurar la sesión con la cookie de refresco (una sola vez). */
+/**
+ * Al cargar la app: intenta restaurar la sesión con la cookie de refresco (una sola vez). Si este
+ * navegador nunca tuvo una sesión no llama a la API: queda como visitante sin gastar uno de los
+ * intentos de acceso que la API permite por IP.
+ */
 export function bootstrapSession() {
-  bootstrapPromise ??= refreshSession();
+  if (!bootstrapPromise) {
+    if (hasSessionHint()) {
+      bootstrapPromise = refreshSession();
+    } else {
+      setGuest();
+      bootstrapPromise = Promise.resolve(false);
+    }
+  }
   return bootstrapPromise;
 }
 

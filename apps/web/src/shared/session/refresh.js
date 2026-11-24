@@ -13,19 +13,21 @@ async function requestRefresh() {
       headers: { Accept: 'application/json' },
     });
     if (!response.ok) {
-      setGuest();
+      // 401/403: la cookie no sirve (venció o se cerró), se olvida la marca. Con otro error (429 por
+      // el límite de intentos, 5xx) no sabemos si la sesión sigue: se conserva para reintentar.
+      setGuest({ keepHint: response.status !== 401 && response.status !== 403 });
       return false;
     }
     const parsed = authResponseSchema.safeParse(await response.json().catch(() => null));
     if (!parsed.success) {
-      setGuest();
+      setGuest({ keepHint: true });
       return false;
     }
     setAuthenticated(parsed.data);
     return true;
   } catch {
-    // Sin conexión no sabemos si hay sesión: se trata como visitante
-    setGuest();
+    // Sin conexión no sabemos si hay sesión: se trata como visitante, pero se conserva la marca
+    setGuest({ keepHint: true });
     return false;
   }
 }
