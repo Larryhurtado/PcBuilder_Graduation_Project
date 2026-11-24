@@ -148,6 +148,9 @@ function verify(conn) {
  * administrador de demostración y deja el comercio verificado.
  */
 function approveStore(conn) {
+  if (process.env.NODE_ENV === 'production') {
+    fail('dev:approve-store es solo para desarrollo y se niega a correr con NODE_ENV=production.');
+  }
   const email = process.argv[3];
   if (!isValidEmail(email)) fail('Uso: npm run dev:approve-store -- correo@del.vendedor');
   const quoted = `'${email.replaceAll("'", "''")}'`;

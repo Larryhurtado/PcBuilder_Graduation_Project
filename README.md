@@ -109,6 +109,18 @@ Para mirar las tablas puedes conectar pgAdmin 4 (o la extensión de PostgreSQL d
 
 Cuentas de demostración (datos ficticios): `comprador1@demo.test`, `vendedor1@demo.test`, `admin@demo.test`… todas con la contraseña `Demo#2026`.
 
+## Despliegue
+
+Orden obligatorio en cada despliegue (y después de cada `git pull` que traiga cambios en `db/migrations/`):
+
+1. `npm install`
+2. **`npm run db:migrate`**, antes de levantar la API. Si se omite, las consultas que usan columnas o vistas nuevas fallan con 500 (pasó con la migración 013 en `/offers`).
+3. Levantar la API con `NODE_ENV=production`.
+
+Variables de producción: `DATABASE_URL`, `JWT_SECRET` (obligatorio), `ANALYTICS_SECRET`, `CORS_ORIGIN`, `WEB_URL`, `SUPPORT_WHATSAPP_E164`, las tres de Cloudinary y `BREVO_API_KEY` + `MAIL_FROM_EMAIL` (sin clave de Brevo los correos solo se imprimen en la consola de la API).
+
+Los comandos `db:reset` y `dev:*` son solo de desarrollo: `dev:approve-store` se niega a correr con `NODE_ENV=production` y no existe ninguna ruta HTTP que apruebe comercios.
+
 ## Estructura
 
 ```
