@@ -117,7 +117,7 @@ describe('Carga masiva: importar', () => {
     const { box, user } = await openDialog();
     await pick(box, user, csvFile(row(first, { priceCop: 910000 })));
     expect(await box.findByRole('status')).toHaveTextContent(
-      'inventario.csv está listo: 1 fila. 0 ofertas nuevas y 1 actualizada.',
+      'inventario.csv está listo: 1 fila. 0 ofertas nuevas y 1 que ya existe en tu inventario (las que no cambiaron quedan igual).',
     );
     expect(box.getByRole('button', { name: 'Importar al inventario' })).toBeEnabled();
   });
@@ -127,7 +127,7 @@ describe('Carga masiva: importar', () => {
     await pick(box, user, csvFile(row(first, { priceCop: 910000, stock: 4, sku: 'SKU-9' })));
     await user.click(await box.findByRole('button', { name: 'Importar al inventario' }));
     expect(
-      await screen.findByText('Inventario actualizado: 0 nuevas y 1 actualizadas.'),
+      await screen.findByText('Inventario actualizado: 0 nuevas y 1 existentes revisadas.'),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await screen.findAllByText(/910\.000/)).not.toHaveLength(0);
@@ -230,5 +230,54 @@ describe('Carga masiva: importar', () => {
     await user.click(await box.findByRole('button', { name: 'Importar al inventario' }));
     expect(await box.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('Carga masiva: errores en español (H-011)', () => {
+  const reject = (errors) =>
+    server.use(
+      http.post(route('/seller/offers/import'), () =>
+        HttpResponse.json(
+          {
+            code: 'VALIDATION_ERROR',
+            message: 'x',
+            details: { errors },
+            requestId: 'r',
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+
+  it('los textos técnicos en inglés se muestran como lo que se espera en esa columna', async () => {
+    reject([
+      { line: 2, column: 'priceCop', message: 'Invalid input: expected number, received string' },
+      {
+        line: 3,
+        column: 'status',
+        message: 'Invalid option: expected one of "active"|"paused"|"draft"',
+      },
+    ]);
+    const { box, user } = await openDialog();
+    await pick(box, user, csvFile(row(first)));
+    const table = within(await box.findByRole('table'));
+    expect(
+      table.getByText('El precio debe ser un número entero mayor que 0, sin puntos ni decimales.'),
+    ).toBeInTheDocument();
+    expect(
+      table.getByText('El estado debe ser active (activa), paused (pausada) o draft (borrador).'),
+    ).toBeInTheDocument();
+    expect(table.queryByText(/Invalid|expected/)).not.toBeInTheDocument();
+    // La fila y la columna se mantienen para que se pueda ubicar el error en Excel
+    expect(table.getByText('priceCop')).toBeInTheDocument();
+  });
+
+  it('un mensaje que ya viene en español se respeta', async () => {
+    reject([{ line: 1, column: 'componentId', message: 'Falta la columna componentId.' }]);
+    const { box, user } = await openDialog();
+    await pick(box, user, csvFile(row(first)));
+    expect(
+      await within(await box.findByRole('table')).findByText('Falta la columna componentId.'),
+    ).toBeInTheDocument();
   });
 });

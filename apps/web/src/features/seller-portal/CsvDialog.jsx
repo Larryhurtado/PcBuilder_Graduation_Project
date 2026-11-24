@@ -78,7 +78,7 @@ export default function CsvDialog({ open, onClose, userId, canImport }) {
       {
         onSuccess: (result) => {
           notify({
-            message: `Inventario actualizado: ${result.created} nuevas y ${result.updated} actualizadas.`,
+            message: `Inventario actualizado: ${result.created} nuevas y ${result.updated} existentes revisadas.`,
           });
           close();
         },
@@ -207,7 +207,8 @@ export default function CsvDialog({ open, onClose, userId, canImport }) {
                   <strong className="font-semibold">{picked.result.created}</strong>{' '}
                   {picked.result.created === 1 ? 'oferta nueva' : 'ofertas nuevas'} y{' '}
                   <strong className="font-semibold">{picked.result.updated}</strong>{' '}
-                  {picked.result.updated === 1 ? 'actualizada' : 'actualizadas'}.
+                  {picked.result.updated === 1 ? 'que ya existe' : 'que ya existen'} en tu
+                  inventario (las que no cambiaron quedan igual).
                 </span>
               </p>
               <button
