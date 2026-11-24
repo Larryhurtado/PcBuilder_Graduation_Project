@@ -17,7 +17,12 @@ const session = (extra = {}) => ({
   ...extra,
 });
 
-function setup({ rateLimitOptions, secureCookie } = {}) {
+function setup({
+  rateLimitOptions,
+  secureCookie,
+  loginRateLimitOptions,
+  refreshRateLimitOptions,
+} = {}) {
   const service = {
     register: vi.fn(async () => session()),
     login: vi.fn(async () => session()),
@@ -35,7 +40,14 @@ function setup({ rateLimitOptions, secureCookie } = {}) {
   app.use(cookieParser());
   app.use(
     '/api/v1',
-    createIdentityRouter({ service, requireAuth, rateLimitOptions, secureCookie }),
+    createIdentityRouter({
+      service,
+      requireAuth,
+      rateLimitOptions,
+      secureCookie,
+      loginRateLimitOptions,
+      refreshRateLimitOptions,
+    }),
   );
   app.use(notFoundHandler);
   app.use(errorHandler);
@@ -133,12 +145,11 @@ describe('POST /auth/login', () => {
     ).toBe(422);
   });
 
-  it('el límite de intentos responde 429 RATE_LIMITED', async () => {
+  it('el límite de registros responde 429 RATE_LIMITED', async () => {
     const { app } = setup({ rateLimitOptions: { limit: 2 } });
-    const go = () =>
-      request(app).post('/api/v1/auth/login').send({ email: 'ana@correo.co', password: 'x' });
-    expect((await go()).status).toBe(200);
-    expect((await go()).status).toBe(200);
+    const go = () => request(app).post('/api/v1/auth/register').send(valid);
+    expect((await go()).status).toBe(201);
+    expect((await go()).status).toBe(201);
     const limited = await go();
     expect(limited.status).toBe(429);
     expect(limited.body.code).toBe('RATE_LIMITED');
@@ -200,5 +211,64 @@ describe('GET /me', () => {
   it('sin token: 401', async () => {
     const { app } = setup();
     expect((await request(app).get('/api/v1/me')).status).toBe(401);
+  });
+});
+
+describe('límites de login y refresh', () => {
+  const credentials = (email) => ({ email, password: 'clave1234' });
+  const wrong = () => new AppError('INVALID_CREDENTIALS');
+
+  it('login: solo cuentan los intentos fallidos; iniciar sesión bien no gasta cupo', async () => {
+    const { app } = setup({ loginRateLimitOptions: { ipLimit: 2, emailLimit: 2 } });
+    for (let i = 0; i < 6; i++) {
+      expect(
+        (await request(app).post('/api/v1/auth/login').send(credentials('a@b.co'))).status,
+      ).toBe(200);
+    }
+  });
+
+  it('login: tras fallar el máximo con un correo se bloquea ese correo, no los demás', async () => {
+    const { app, service } = setup({ loginRateLimitOptions: { ipLimit: 50 } });
+    service.login.mockRejectedValue(wrong());
+    const go = (email) => request(app).post('/api/v1/auth/login').send(credentials(email));
+    for (let i = 0; i < 10; i++) expect((await go('Ana@Correo.co')).status).toBe(401);
+    const blocked = await go(' ana@correo.co'); // mismo correo con otro formato
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.code).toBe('RATE_LIMITED');
+    expect((await go('otra@persona.co')).status).toBe(401);
+  });
+
+  it('login: el límite por IP se agota con fallos de correos distintos', async () => {
+    const { app, service } = setup({ loginRateLimitOptions: { ipLimit: 3 } });
+    service.login.mockRejectedValue(wrong());
+    const go = (n) =>
+      request(app)
+        .post('/api/v1/auth/login')
+        .send(credentials(`u${n}@b.co`));
+    for (let i = 0; i < 3; i++) expect((await go(i)).status).toBe(401);
+    expect((await go(9)).status).toBe(429);
+  });
+
+  it('refresh: restaurar la sesión muchas veces nunca se bloquea, ni sin cookie', async () => {
+    const { app, service } = setup({ refreshRateLimitOptions: { limit: 2 } });
+    for (let i = 0; i < 30; i++) {
+      const ok = await request(app).post('/api/v1/auth/refresh').set('Cookie', 'refresh_token=abc');
+      expect(ok.status).toBe(200);
+    }
+    service.refresh.mockRejectedValue(new AppError('UNAUTHENTICATED'));
+    for (let i = 0; i < 30; i++) {
+      expect((await request(app).post('/api/v1/auth/refresh')).status).toBe(401);
+    }
+  });
+
+  it('refresh: los intentos con cookie inválida sí se frenan, y el 429 no borra la cookie', async () => {
+    const { app, service } = setup({ refreshRateLimitOptions: { limit: 2 } });
+    service.refresh.mockRejectedValue(new AppError('UNAUTHENTICATED'));
+    const go = () => request(app).post('/api/v1/auth/refresh').set('Cookie', 'refresh_token=mala');
+    expect((await go()).status).toBe(401);
+    expect((await go()).status).toBe(401);
+    const limited = await go();
+    expect(limited.status).toBe(429);
+    expect(cookieOf(limited)).toBeUndefined(); // no se pide borrar la cookie
   });
 });

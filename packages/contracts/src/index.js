@@ -56,6 +56,8 @@ export {
   importRowSchema,
   MAX_IMPORT_ROWS,
   importResponseSchema,
+  importErrorCodes,
+  importErrorSchema,
   notificationSchema,
   notificationsQuerySchema,
   notificationsResponseSchema,

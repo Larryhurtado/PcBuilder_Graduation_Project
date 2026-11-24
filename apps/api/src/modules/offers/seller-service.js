@@ -3,6 +3,8 @@ import { MAX_IMPORT_ROWS, importRowSchema, inventoryCsvColumns } from '@hw/contr
 import { AppError } from '../../kernel/errors.js';
 import { EXTENSIONS, UPLOAD_NAME, isValidImage } from '../../kernel/images.js';
 import { parseCsv, toCsv } from './csv.js';
+import { isUnchanged } from './import-diff.js';
+import { describeIssue } from './import-errors.js';
 import { enteredLowStock } from './low-stock.js';
 
 const iso = (value) => new Date(value).toISOString();
@@ -230,14 +232,16 @@ export function createSellerOffersService({ repository, catalog, stores, storage
           const value = (cells[i] ?? '').trim();
           if (value === '') return;
           raw[header] =
-            ['priceCop', 'warrantyMonths', 'stock'].includes(header) && /^\d+$/.test(value)
+            ['priceCop', 'warrantyMonths', 'stock'].includes(header) &&
+            /^-?\d+(\.\d+)?$/.test(value)
               ? Number(value)
               : value;
         });
         const parsed = importRowSchema.safeParse(raw);
         if (!parsed.success) {
           for (const issue of parsed.error.issues) {
-            errors.push({ line, column: issue.path.join('.') || null, message: issue.message });
+            const column = issue.path.join('.') || null;
+            errors.push({ line, column, ...describeIssue(column, issue, raw[column]) });
           }
           continue;
         }
@@ -246,6 +250,7 @@ export function createSellerOffersService({ repository, catalog, stores, storage
           errors.push({
             line,
             column: 'componentId',
+            code: 'DUPLICATE_ROW',
             message: `Repetida: ya aparece en la línea ${seen.get(key)} con el mismo estado.`,
           });
           continue;
@@ -262,6 +267,7 @@ export function createSellerOffersService({ repository, catalog, stores, storage
           errors.push({
             line: row.line,
             column: 'componentId',
+            code: 'UNKNOWN_COMPONENT',
             message: 'Ese producto no está en el catálogo.',
           });
         }
@@ -279,8 +285,21 @@ export function createSellerOffersService({ repository, catalog, stores, storage
           store.id,
           rows.map((r) => r.componentId),
         );
-        const updated = rows.filter((r) => live.has(`${r.componentId}:${r.condition}`)).length;
-        return { dryRun: true, total: rows.length, created: rows.length - updated, updated };
+        let updated = 0;
+        let unchanged = 0;
+        for (const r of rows) {
+          const current = live.get(`${r.componentId}:${r.condition}`);
+          if (!current) continue;
+          if (isUnchanged(current, r)) unchanged++;
+          else updated++;
+        }
+        return {
+          dryRun: true,
+          total: rows.length,
+          created: rows.length - updated - unchanged,
+          updated,
+          unchanged,
+        };
       }
       const result = await repository.importRows(store.id, rows, store.lowStockThreshold);
       for (const sold of result.soldOut) {
@@ -294,6 +313,7 @@ export function createSellerOffersService({ repository, catalog, stores, storage
         total: rows.length,
         created: result.created,
         updated: result.updated,
+        unchanged: result.unchanged,
       };
     },
 

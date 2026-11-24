@@ -178,7 +178,33 @@ export const importResponseSchema = z.object({
   dryRun: z.boolean(),
   total: z.number(),
   created: z.number(),
+  /** Filas que cambian algo de una oferta que ya existía. */
   updated: z.number(),
+  /** Filas que coinciden con lo ya guardado y no modifican nada. */
+  unchanged: z.number(),
+});
+
+/** Códigos estables de los errores por fila de la importación (`details.errors[].code`). */
+export const importErrorCodes = [
+  'REQUIRED',
+  'INVALID_COMPONENT_ID',
+  'INVALID_CONDITION',
+  'INVALID_PRICE',
+  'INVALID_WARRANTY',
+  'INVALID_STOCK',
+  'INVALID_SKU',
+  'INVALID_STATUS',
+  'INVALID_DESCRIPTION',
+  'INVALID_VALUE',
+  'DUPLICATE_ROW',
+  'UNKNOWN_COMPONENT',
+];
+
+export const importErrorSchema = z.object({
+  line: z.number().int(),
+  column: z.string().nullable(),
+  code: z.enum(importErrorCodes),
+  message: z.string(),
 });
 
 /** Notificaciones del vendedor (la campana). */
