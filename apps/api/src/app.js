@@ -20,7 +20,7 @@ import { createVerificationModule } from './modules/verification/index.js';
 
 /**
  * Construye la aplicación Express sin arrancarla (así se puede probar con supertest).
- * @param {{ config: ReturnType<import('./kernel/config.js').loadConfig>, pool?: { query: Function } | null, logger?: import('pino').Logger, email?: { send: Function }, storage?: object, rateLimits?: { auth?: object, forgot?: object } }} options
+ * @param {{ config: ReturnType<import('./kernel/config.js').loadConfig>, pool?: { query: Function } | null, logger?: import('pino').Logger, email?: { send: Function }, storage?: object, rateLimits?: { auth?: object, forgot?: object, login?: object, refresh?: object } }} options
  * `email` es el puerto de correo (por defecto, el adaptador de consola)
  */
 export function createApp({
@@ -76,6 +76,8 @@ export function createApp({
       onEmailError: (error) => logger?.error({ err: error }, 'No se pudo enviar el correo'),
       rateLimitOptions: rateLimits.auth,
       forgotRateLimitOptions: rateLimits.forgot,
+      loginRateLimitOptions: rateLimits.login,
+      refreshRateLimitOptions: rateLimits.refresh,
     });
     api.use(identity.router);
     app.locals.auth = identity.middleware;

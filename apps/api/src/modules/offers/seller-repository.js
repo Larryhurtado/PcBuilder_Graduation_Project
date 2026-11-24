@@ -1,3 +1,4 @@
+import { isUnchanged } from './import-diff.js';
 import { enteredLowStock } from './low-stock.js';
 
 /**
@@ -156,15 +157,20 @@ export function createSellerOffersRepository(db) {
       return rows;
     },
 
-    /** Combinaciones producto + estado que el comercio ya tiene publicadas (`componentId:condition`). */
+    /**
+     * Ofertas que el comercio ya tiene de esos productos, por `componentId:condition`, con los
+     * campos que un CSV puede cambiar (para saber qué filas no modificarían nada).
+     */
     async existingKeys(storeId, componentIds) {
-      if (componentIds.length === 0) return new Set();
+      if (componentIds.length === 0) return new Map();
       const { rows } = await db.query(
-        `SELECT component_id, item_condition::text AS item_condition FROM offers.offers
+        `SELECT component_id, item_condition::text AS item_condition, price_cop, warranty_months,
+                stock, sku, description, status::text AS status
+           FROM offers.offers
           WHERE store_id = $1 AND component_id = ANY($2::uuid[]) AND deleted_at IS NULL`,
         [storeId, componentIds],
       );
-      return new Set(rows.map((r) => `${r.componentId}:${r.itemCondition}`));
+      return new Map(rows.map((r) => [`${r.componentId}:${r.itemCondition}`, r]));
     },
 
     /** Componentes que existen y están activos (para validar un CSV de una sola vez). */
@@ -187,17 +193,21 @@ export function createSellerOffersRepository(db) {
       return db.transaction(async (tx) => {
         let created = 0;
         let updated = 0;
+        let unchanged = 0;
         const soldOut = [];
         const lowStock = [];
         for (const row of rows) {
           const { rows: existing } = await tx.query(
-            `SELECT o.id, o.stock, o.status::text AS status, cs.display_name
+            `SELECT o.id, o.stock, o.status::text AS status, cs.display_name, o.price_cop,
+                    o.warranty_months, o.sku, o.description
                FROM offers.offers o JOIN readmodel.component_summary cs ON cs.component_id = o.component_id
               WHERE o.store_id = $1 AND o.component_id = $2 AND o.item_condition = $3::offers.item_condition
                 AND o.deleted_at IS NULL FOR UPDATE OF o`,
             [storeId, row.componentId, row.condition],
           );
-          if (existing[0]) {
+          if (existing[0] && isUnchanged(existing[0], row)) {
+            unchanged++;
+          } else if (existing[0]) {
             await tx.query(
               `UPDATE offers.offers
                   SET price_cop = $2, warranty_months = $3, stock = $4, sku = $5, description = $6,
@@ -249,7 +259,7 @@ export function createSellerOffersRepository(db) {
               soldOut.push({ offerId: made[0].id, displayName: null });
           }
         }
-        return { created, updated, soldOut, lowStock };
+        return { created, updated, unchanged, soldOut, lowStock };
       });
     },
   };

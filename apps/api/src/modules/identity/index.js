@@ -12,7 +12,8 @@ const BCRYPT_COST = 10;
 
 /**
  * @param {{ db: { query: Function }, jwtSecret?: string, secureCookie?: boolean,
- *   rateLimitOptions?: object, forgotRateLimitOptions?: object, bcryptCost?: number,
+ *   rateLimitOptions?: object, forgotRateLimitOptions?: object, loginRateLimitOptions?: object,
+ *   refreshRateLimitOptions?: object, bcryptCost?: number,
  *   email?: object, events?: object, webUrl?: string, onEmailError?: Function }} deps
  *   `email` es el puerto de correo y `events`, el bus de eventos de dominio
  */
@@ -21,6 +22,8 @@ export function createIdentityModule({
   jwtSecret,
   secureCookie = false,
   rateLimitOptions,
+  loginRateLimitOptions,
+  refreshRateLimitOptions,
   forgotRateLimitOptions,
   bcryptCost = BCRYPT_COST,
   email,
@@ -48,6 +51,8 @@ export function createIdentityModule({
       secureCookie,
       rateLimitOptions,
       forgotRateLimitOptions,
+      loginRateLimitOptions,
+      refreshRateLimitOptions,
     }),
     /** requireAuth y requireRole para las rutas protegidas de otros módulos. */
     middleware,

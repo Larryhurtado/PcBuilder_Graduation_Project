@@ -25,6 +25,8 @@ const COOKIE_PATH = '/api/v1/auth';
  *   secureCookie?: boolean,
  *   rateLimitOptions?: { windowMs?: number, limit?: number },
  *   forgotRateLimitOptions?: { windowMs?: number, limit?: number },
+ *   loginRateLimitOptions?: { windowMs?: number, ipLimit?: number, emailLimit?: number },
+ *   refreshRateLimitOptions?: { windowMs?: number, limit?: number },
  * }} deps
  */
 export function createIdentityRouter({
@@ -33,6 +35,8 @@ export function createIdentityRouter({
   secureCookie = false,
   rateLimitOptions = {},
   forgotRateLimitOptions = {},
+  loginRateLimitOptions = {},
+  refreshRateLimitOptions = {},
 }) {
   const router = Router();
 
@@ -53,6 +57,38 @@ export function createIdentityRouter({
     legacyHeaders: false,
     handler: (_req, _res, next) => next(new AppError('RATE_LIMITED')),
     ...forgotRateLimitOptions,
+  });
+
+  // Login: solo cuentan los intentos fallidos (iniciar sesión bien no gasta cupo), y se cuentan
+  // dos veces: por IP (holgado, porque una red compartida suma muchas personas) y por correo
+  // (estricto, frena el adivinar la clave de una cuenta desde varias IP).
+  const failedOnly = {
+    windowMs: 15 * 60_000,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    skipSuccessfulRequests: true,
+    handler: (_req, _res, next) => next(new AppError('RATE_LIMITED')),
+  };
+  const { ipLimit = 50, emailLimit = 10, ...loginWindow } = loginRateLimitOptions;
+  const loginIpLimiter = rateLimit({ ...failedOnly, limit: ipLimit, ...loginWindow });
+  const loginEmailLimiter = rateLimit({
+    ...failedOnly,
+    limit: emailLimit,
+    keyGenerator: (req) =>
+      `login:${String(req.body?.email ?? '')
+        .trim()
+        .toLowerCase()}`,
+    ...loginWindow,
+  });
+
+  // Refrescar la sesión ocurre en cada carga de página, así que no se limita lo que sale bien ni
+  // las visitas sin cookie (no hay sesión que restaurar): solo se frenan los intentos con una
+  // cookie inválida, que son los que parecen un ataque. Un 429 aquí no borra la cookie.
+  const refreshLimiter = rateLimit({
+    ...failedOnly,
+    limit: 60,
+    skip: (req) => !req.cookies?.[COOKIE_NAME],
+    ...refreshRateLimitOptions,
   });
 
   const cookieOptions = {
@@ -76,11 +112,17 @@ export function createIdentityRouter({
     },
   );
 
-  router.post('/auth/login', limiter, validate({ body: loginBodySchema }), async (req, res) => {
-    sendSession(res, 200, await service.login(req.valid.body));
-  });
+  router.post(
+    '/auth/login',
+    loginIpLimiter,
+    loginEmailLimiter,
+    validate({ body: loginBodySchema }),
+    async (req, res) => {
+      sendSession(res, 200, await service.login(req.valid.body));
+    },
+  );
 
-  router.post('/auth/refresh', limiter, async (req, res) => {
+  router.post('/auth/refresh', refreshLimiter, async (req, res) => {
     try {
       sendSession(res, 200, await service.refresh(req.cookies?.[COOKIE_NAME]));
     } catch (error) {

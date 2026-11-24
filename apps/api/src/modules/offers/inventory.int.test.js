@@ -3,6 +3,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  importErrorSchema,
   featuredOffersResponseSchema,
   offerDetailSchema,
   offerListResponseSchema,
@@ -379,12 +380,19 @@ describe.skipIf(!url)('inventario del vendedor (PostgreSQL)', () => {
         total: 3,
         created: 2,
         updated: 1,
+        unchanged: 0,
       });
       expect((await get(seller, '/seller/offers')).body.items).toHaveLength(before.length); // no guardó nada
 
       const real = await csvPost(seller, csv);
       expect(real.status).toBe(200);
-      expect(real.body).toEqual({ dryRun: false, total: 3, created: 2, updated: 1 });
+      expect(real.body).toEqual({
+        dryRun: false,
+        total: 3,
+        created: 2,
+        updated: 1,
+        unchanged: 0,
+      });
 
       const after = (await get(seller, '/seller/offers')).body.items;
       expect(after).toHaveLength(before.length + 2);
@@ -406,6 +414,44 @@ describe.skipIf(!url)('inventario del vendedor (PostgreSQL)', () => {
       expect(after.find((o) => o.component.id === comps[4]).status).toBe('draft');
       // lo activo se ve en el catálogo y el borrador no
       expect((await request(app).get(`/api/v1/offers/${created.offerId}`)).status).toBe(200);
+    });
+
+    it('el resumen separa lo que cambia (updated) de lo que ya estaba igual (unchanged), también en dryRun', async () => {
+      const exported = (await get(seller, '/seller/offers/export.csv')).text;
+      const lines = exported.replace(BOM, '').trimEnd().split('\r\n');
+      const cols = lines[0].split(',');
+      const priceAt = cols.indexOf('priceCop');
+      // se cambia el precio de la primera fila con una celda simple (sin comillas)
+      const edited = lines.map((line, i) => {
+        if (i !== 1) return line;
+        const cells = line.split(',');
+        if (cells.length !== cols.length) return line;
+        cells[priceAt] = String(Number(cells[priceAt]) + 1000);
+        return cells.join(',');
+      });
+      const total = lines.length - 1;
+      const dry = await csvPost(seller, edited.join('\r\n'), '?dryRun=true');
+      expect(dry.body).toEqual({
+        dryRun: true,
+        total,
+        created: 0,
+        updated: 1,
+        unchanged: total - 1,
+      });
+      const before = (await get(seller, '/seller/offers')).body.items;
+      const real = await csvPost(seller, edited.join('\r\n'));
+      expect(real.body).toEqual({
+        dryRun: false,
+        total,
+        created: 0,
+        updated: 1,
+        unchanged: total - 1,
+      });
+      const after = (await get(seller, '/seller/offers')).body.items;
+      const touched = after.filter(
+        (o) => o.updatedAt !== before.find((b) => b.offerId === o.offerId).updatedAt,
+      );
+      expect(touched).toHaveLength(1); // las que no cambiaron ni siquiera se tocan
     });
 
     it('acepta punto y coma (Excel) y BOM', async () => {
@@ -434,6 +480,18 @@ describe.skipIf(!url)('inventario del vendedor (PostgreSQL)', () => {
       expect(errors.find((e) => e.line === 3).message).toMatch(/línea 2/);
       expect(errors.find((e) => e.line === 7).message).toMatch(/catálogo/);
       expect(errors.every((e) => typeof e.message === 'string')).toBe(true);
+      // códigos estables y mensajes en español (nada de "Invalid input: expected...")
+      expect(importErrorSchema.array().parse(errors)).toHaveLength(errors.length);
+      expect(errors.find((e) => e.line === 3).code).toBe('DUPLICATE_ROW');
+      expect(errors.find((e) => e.line === 4).code).toBe('INVALID_COMPONENT_ID');
+      expect(errors.find((e) => e.line === 5).code).toBe('INVALID_CONDITION');
+      expect(errors.find((e) => e.line === 6)).toMatchObject({
+        column: 'priceCop',
+        code: 'INVALID_PRICE',
+        message: 'El precio debe ser mayor que 0.',
+      });
+      expect(errors.find((e) => e.line === 7).code).toBe('UNKNOWN_COMPONENT');
+      expect(errors.some((e) => /Invalid|expected|received/.test(e.message))).toBe(false);
       expect((await get(seller, '/seller/offers')).body.items).toHaveLength(before.length); // nada cambió
       expect(
         (await get(seller, '/seller/offers')).body.items.find((o) => o.priceCop === 1000),
@@ -456,7 +514,7 @@ describe.skipIf(!url)('inventario del vendedor (PostgreSQL)', () => {
       const before = (await get(seller, '/seller/offers')).body.items;
       const res = await csvPost(seller, exported);
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ created: 0, updated: before.length });
+      expect(res.body).toMatchObject({ created: 0, updated: 0, unchanged: before.length });
       const after = (await get(seller, '/seller/offers')).body.items;
       const key = (o) => `${o.component.id}:${o.condition}`;
       const norm = (list) =>
