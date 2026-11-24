@@ -86,6 +86,19 @@ export function useOfferActions(userId) {
       );
       return { previous };
     },
+    onSuccess: (offer, { previousStatus }) => {
+      const name = offer.component.displayName;
+      notify({
+        message:
+          offer.status === 'paused'
+            ? `${name} se pausó: ya no aparece en el catálogo.`
+            : previousStatus === 'draft'
+              ? `${name} se publicó en el catálogo.`
+              : offer.outOfStock
+                ? `${name} se activó, pero sigue oculta porque no tiene existencias.`
+                : `${name} se activó: ya aparece en el catálogo.`,
+      });
+    },
     onError: (error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(key, context.previous);
       notify({ tone: 'error', message: getErrorMessage(error) });

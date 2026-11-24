@@ -202,7 +202,9 @@ describe('Publicar: paso 2, condiciones', () => {
     await user.clear(screen.getByLabelText('Garantía (meses)'));
     await user.type(screen.getByLabelText('Garantía (meses)'), '200');
     await user.click(screen.getByRole('button', { name: 'Continuar a galería de fotos' }));
-    expect(await screen.findByText(/precio entero mayor que 0/)).toBeInTheDocument();
+    expect(
+      await screen.findByText('Escribe el precio en pesos, por ejemplo 1.849.000'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Escribe los meses de garantía, entre 0 y 120')).toBeInTheDocument();
     expect(screen.getByLabelText('Precio de venta al público (COP)')).toHaveAttribute(
       'aria-invalid',

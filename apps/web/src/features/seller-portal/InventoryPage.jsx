@@ -391,20 +391,19 @@ export default function InventoryPage() {
       {filtered.length > 0 && (
         <section
           aria-label="Ofertas"
-          className="overflow-hidden rounded-2xl lg:bg-surface-container"
+          className="overflow-hidden rounded-2xl xl:bg-surface-container"
         >
           <div
             aria-hidden="true"
-            className={`hidden gap-space-md bg-surface-container-high px-space-lg py-space-sm text-[11px] font-semibold uppercase tracking-wider text-outline lg:grid ${COLUMNS}`}
+            className={`hidden gap-space-md bg-surface-container-high px-space-lg py-space-sm text-[11px] font-semibold uppercase tracking-wider text-outline xl:grid ${COLUMNS}`}
           >
             <span>Componente / modelo</span>
-            <span>Condición</span>
+            <span>Condición y garantía</span>
             <span>Precio COP (edición rápida)</span>
-            <span>Garantía</span>
             <span>Estado y visibilidad</span>
             <span className="text-right">Acciones</span>
           </div>
-          <ul className="space-y-space-sm lg:space-y-0 lg:divide-y lg:divide-outline-variant/40">
+          <ul className="space-y-space-sm xl:space-y-0 xl:divide-y xl:divide-outline-variant/40">
             {visible.map((offer) => (
               <OfferRow
                 key={offer.offerId}
@@ -417,6 +416,7 @@ export default function InventoryPage() {
                   actions.status.mutate({
                     id: offer.offerId,
                     status: offer.status === 'active' ? 'paused' : 'active',
+                    previousStatus: offer.status,
                   })
                 }
                 onSavePrice={(priceCop) =>
@@ -432,7 +432,7 @@ export default function InventoryPage() {
               />
             ))}
           </ul>
-          <div className="mt-space-sm rounded-2xl bg-surface-container lg:mt-0 lg:rounded-none">
+          <div className="mt-space-sm rounded-2xl bg-surface-container xl:mt-0 xl:rounded-none">
             <Pagination
               page={current}
               totalPages={totalPages}

@@ -120,7 +120,8 @@ describe('Inventario: lista y paginación', () => {
     expect(row.getByText('Procesadores')).toBeInTheDocument();
     expect(row.getByText('Nuevo')).toBeInTheDocument();
     expect(row.getByText(formatCOP(first.priceCop))).toBeInTheDocument();
-    expect(row.getByText('Garantía 12 meses')).toBeInTheDocument();
+    // La garantía va dos veces: en su propia celda (celular) y bajo la condición (tabla de escritorio)
+    expect(row.getAllByText('Garantía 12 meses')).toHaveLength(2);
     expect(
       row.getByRole('switch', { name: `Visibilidad de ${first.component.displayName}` }),
     ).toBeChecked();
@@ -280,29 +281,33 @@ describe('Inventario: precio con edición rápida', () => {
     expect(calls).toBe(0);
   });
 
-  it.each(['', '0', 'abc', '12,5', '-300'])(
-    'rechaza el precio "%s" sin llamar a la API',
-    async (text) => {
-      let calls = 0;
-      server.use(
-        http.patch(route('/seller/offers/:id'), () => {
-          calls += 1;
-          return HttpResponse.json({});
-        }),
-      );
-      const { user } = await open();
-      await loaded();
-      await user.click(
-        rowOf(first.component.displayName).getByRole('button', { name: /Editar el precio/ }),
-      );
-      const input = screen.getByRole('textbox', { name: /Nuevo precio/ });
-      await user.clear(input);
-      if (text) await user.type(input, text);
-      await user.keyboard('{Enter}');
-      expect(await screen.findByRole('alert')).toHaveTextContent(/precio entero mayor que 0/);
-      expect(calls).toBe(0);
-    },
-  );
+  it.each([
+    ['', /Escribe el precio en pesos/],
+    ['0', /mayor que 0/],
+    ['abc', /solo números enteros/],
+    ['12,5', /solo números enteros/],
+    ['-300', /solo números enteros/],
+    ['99999999999999', /precio máximo es \$ 999\.999\.999\.999 COP/],
+  ])('rechaza el precio "%s" sin llamar a la API y dice qué corregir', async (text, message) => {
+    let calls = 0;
+    server.use(
+      http.patch(route('/seller/offers/:id'), () => {
+        calls += 1;
+        return HttpResponse.json({});
+      }),
+    );
+    const { user } = await open();
+    await loaded();
+    await user.click(
+      rowOf(first.component.displayName).getByRole('button', { name: /Editar el precio/ }),
+    );
+    const input = screen.getByRole('textbox', { name: /Nuevo precio/ });
+    await user.clear(input);
+    if (text) await user.type(input, text);
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(calls).toBe(0);
+  });
 
   it('guardar el mismo precio cierra el campo sin llamar a la API', async () => {
     let calls = 0;
@@ -684,5 +689,124 @@ describe('Inventario: filtros de borradores y sin existencias', () => {
     await user.click(stateGroup().getByRole('button', { name: /Borradores/ }));
     expect(rows()).toHaveLength(1);
     expect(rows()[0]).toHaveTextContent('Borrador');
+  });
+});
+
+describe('Inventario: aviso al pausar o activar una oferta (H-010)', () => {
+  const toggle = (name) => screen.getByRole('switch', { name: `Visibilidad de ${name}` });
+
+  it('pausar avisa que la oferta ya no aparece en el catálogo', async () => {
+    const { user } = await open();
+    await loaded();
+    await user.click(toggle(first.component.displayName));
+    expect(
+      await screen.findByText(
+        `${first.component.displayName} se pausó: ya no aparece en el catálogo.`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('activar una pausada avisa que ya aparece', async () => {
+    const { user } = await open();
+    await loaded();
+    await user.click(toggle(paused.component.displayName));
+    expect(
+      await screen.findByText(
+        `${paused.component.displayName} se activó: ya aparece en el catálogo.`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('activar una oferta sin existencias avisa que sigue oculta', async () => {
+    server.use(
+      http.get(route('/seller/offers'), () =>
+        HttpResponse.json({
+          items: [
+            {
+              offerId: 'c0000000-0000-4000-8000-000000000009',
+              status: 'paused',
+              priceCop: first.priceCop,
+              condition: first.condition,
+              warrantyMonths: first.warrantyMonths,
+              description: null,
+              sku: null,
+              stock: 0,
+              outOfStock: true,
+              publishedAt: first.publishedAt,
+              updatedAt: first.publishedAt,
+              component: {
+                id: first.component.id,
+                category: first.component.category,
+                brand: first.component.brand,
+                model: first.component.model,
+                displayName: first.component.displayName,
+              },
+              images: [],
+            },
+          ],
+        }),
+      ),
+      http.patch(route('/seller/offers/:id/visibility'), () =>
+        HttpResponse.json({
+          offer: {
+            offerId: 'c0000000-0000-4000-8000-000000000009',
+            status: 'active',
+            priceCop: first.priceCop,
+            condition: first.condition,
+            warrantyMonths: first.warrantyMonths,
+            description: null,
+            stock: 0,
+            outOfStock: true,
+            publishedAt: first.publishedAt,
+            updatedAt: first.publishedAt,
+            component: {
+              id: first.component.id,
+              category: first.component.category,
+              brand: first.component.brand,
+              model: first.component.model,
+              displayName: first.component.displayName,
+            },
+            images: [],
+          },
+        }),
+      ),
+    );
+    const { user } = await open();
+    await loaded();
+    await user.click(toggle(first.component.displayName));
+    expect(
+      await screen.findByText(/se activó, pero sigue oculta porque no tiene existencias/),
+    ).toBeInTheDocument();
+  });
+
+  it('si falla no avisa que se guardó y muestra el error', async () => {
+    server.use(
+      http.patch(route('/seller/offers/:id/visibility'), () =>
+        HttpResponse.json(
+          { code: 'INTERNAL_ERROR', message: 'x', details: null, requestId: 'r' },
+          { status: 500 },
+        ),
+      ),
+    );
+    const { user } = await open();
+    await loaded();
+    await user.click(toggle(first.component.displayName));
+    await waitFor(() => expect(toggle(first.component.displayName)).toBeChecked());
+    expect(screen.queryByText(/se pausó/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Inventario: tabla de escritorio con el nombre más ancho (H-009)', () => {
+  it('la garantía va bajo la condición y la tabla tiene una columna menos', async () => {
+    await open();
+    await loaded();
+    const header = screen.getByText('Condición y garantía').parentElement;
+    expect(header.textContent).not.toMatch(/Garantía(?! y)/);
+    expect(header.className).toContain('xl:grid-cols-[minmax(0,1fr)_8.5rem_12.5rem_9rem_6rem]');
+    // La celda propia de la garantía solo se ve en el celular; en escritorio va bajo la condición
+    const row = rowOf(first.component.displayName);
+    const [desktop, mobile] = row.getAllByText('Garantía 12 meses');
+    expect(mobile.parentElement).toHaveClass('xl:hidden');
+    expect(desktop).toHaveClass('hidden', 'xl:block');
   });
 });

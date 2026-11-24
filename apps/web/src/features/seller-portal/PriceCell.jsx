@@ -5,6 +5,21 @@ import Icon from '../../shared/ui/Icon.jsx';
 
 const MAX_PRICE = 999_999_999_999;
 
+/**
+ * Qué está mal en el precio escrito, o null si sirve. Distingue lo vacío o con letras, el 0 y el
+ * que pasa del máximo (12 dígitos), para que el mensaje diga qué corregir.
+ * @param {string} text
+ */
+export function priceProblem(text) {
+  const digits = String(text).replace(/[.\s]/g, '');
+  if (digits === '') return 'Escribe el precio en pesos, por ejemplo 1.849.000';
+  if (!/^\d+$/.test(digits)) return 'Escribe solo números enteros, sin decimales ni símbolos';
+  const value = Number(digits);
+  if (value <= 0) return 'El precio debe ser mayor que 0';
+  if (value > MAX_PRICE) return 'El precio máximo es $ 999.999.999.999 COP';
+  return null;
+}
+
 /** Precio escrito por el vendedor ("1.849.000" o "1849000") a entero, o null si no es válido. */
 export function parsePrice(text) {
   const digits = text.replace(/[.\s]/g, '');
@@ -39,7 +54,7 @@ export default function PriceCell({ offer, canEdit, onSave }) {
   const save = async () => {
     const price = parsePrice(text);
     if (price === null) {
-      setError('Escribe un precio entero mayor que 0, sin decimales');
+      setError(priceProblem(text));
       return;
     }
     if (price === offer.priceCop) return cancel();
