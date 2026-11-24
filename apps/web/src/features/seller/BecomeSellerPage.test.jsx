@@ -27,6 +27,7 @@ const fill = async (user, overrides = {}) => {
     whatsapp: '310 123 4567',
     address: 'Local 77, C.C. Unilago',
     location: 'bogota-unilago',
+    contactEmail: 'Ventas@InfoSol.com.co',
     certify: true,
     ...overrides,
   };
@@ -40,6 +41,10 @@ const fill = async (user, overrides = {}) => {
     await user.type(f.getByLabelText('WhatsApp comercial de ventas (+57)'), values.whatsapp);
   if (values.address)
     await user.type(f.getByLabelText('Dirección o número de local'), values.address);
+  if (values.contactEmail)
+    await user.type(f.getByLabelText('Correo electrónico corporativo'), values.contactEmail);
+  if (values.website)
+    await user.type(f.getByLabelText('Sitio web o catálogo actual (opcional)'), values.website);
   if (values.location)
     await user.selectOptions(
       f.getByLabelText('Ciudad principal y centro comercial'),
@@ -155,11 +160,13 @@ describe('Ser vendedor: según quién entra', () => {
     expect(form().queryByText(/necesitas una cuenta/)).not.toBeInTheDocument();
   });
 
-  it('el correo corporativo y el sitio web están deshabilitados como "Próximamente"', async () => {
+  it('el correo corporativo y el sitio web están activos', async () => {
     await open(buyer);
-    expect(form().getByLabelText('Correo electrónico corporativo')).toBeDisabled();
-    expect(form().getByLabelText('Sitio web o catálogo actual (opcional)')).toBeDisabled();
-    expect(form().getAllByText('Próximamente')).toHaveLength(2);
+    await waitFor(() => expect(form().getByLabelText('Razón social de la empresa')).toBeEnabled());
+    expect(form().getByLabelText('Correo electrónico corporativo')).toBeEnabled();
+    expect(form().getByLabelText('Sitio web o catálogo actual (opcional)')).toBeEnabled();
+    // Solo el paso de los documentos sigue como "Próximamente"
+    expect(form().queryByText('Próximamente')).not.toBeInTheDocument();
   });
 
   it('un vendedor ve que ya lo es y enlaces a su panel', async () => {
@@ -256,6 +263,7 @@ describe('Ser vendedor: enviar la solicitud', () => {
       nit: '900234567-8',
       whatsappE164: '+573101234567',
       address: 'Local 77, C.C. Unilago',
+      contactEmail: 'ventas@infosol.com.co',
       city: 'Bogotá',
       department: 'Bogotá D.C.',
       commercialCenter: 'C.C. Unilago',
@@ -370,5 +378,74 @@ describe('Ser vendedor: enviar la solicitud', () => {
     expect(await form().findByRole('button', { name: 'Radicando tu solicitud…' })).toBeDisabled();
     release();
     await form().findByRole('alert');
+  });
+});
+
+describe('Vender: correo corporativo y sitio web', () => {
+  const capturePatch = () => {
+    const calls = [];
+    server.use(
+      http.patch(route('/seller/store'), async ({ request }) => {
+        calls.push(await request.clone().json());
+        return undefined;
+      }),
+    );
+    return calls;
+  };
+
+  it('el correo es obligatorio: sin él no se convierte la cuenta', async () => {
+    const converts = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.includes('/seller/convert')) converts.push(request.url);
+    });
+    const { user } = await open(buyer);
+    await waitFor(() => expect(form().getByLabelText('Razón social de la empresa')).toBeEnabled());
+    await fill(user, { contactEmail: '' });
+    await submit(user);
+    expect(
+      await form().findByText('Escribe el correo electrónico corporativo'),
+    ).toBeInTheDocument();
+    expect(form().getByLabelText('Correo electrónico corporativo')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(converts).toHaveLength(0);
+  });
+
+  it('un correo mal escrito se corrige antes de enviar', async () => {
+    const { user } = await open(buyer);
+    await waitFor(() => expect(form().getByLabelText('Razón social de la empresa')).toBeEnabled());
+    await fill(user, { contactEmail: 'sin-arroba' });
+    await submit(user);
+    expect(await form().findByText(/Escribe un correo válido/)).toBeInTheDocument();
+  });
+
+  it('el sitio web es opcional: vacío no se envía', async () => {
+    const calls = capturePatch();
+    const { user } = await open(buyer);
+    await waitFor(() => expect(form().getByLabelText('Razón social de la empresa')).toBeEnabled());
+    await fill(user);
+    await submit(user);
+    await form().findByRole('heading', { name: '¡Solicitud radicada!' });
+    expect(calls[0]).not.toHaveProperty('website');
+    expect(calls[0].contactEmail).toBe('ventas@infosol.com.co');
+  });
+
+  it('si se escribe, el sitio web viaja junto con el resto', async () => {
+    const calls = capturePatch();
+    const { user } = await open(buyer);
+    await waitFor(() => expect(form().getByLabelText('Razón social de la empresa')).toBeEnabled());
+    await fill(user, { website: 'https://infosol.com.co' });
+    await submit(user);
+    await form().findByRole('heading', { name: '¡Solicitud radicada!' });
+    expect(calls[0].website).toBe('https://infosol.com.co');
+  });
+
+  it('un sitio web sin http(s):// o sin dominio no pasa', async () => {
+    const { user } = await open(buyer);
+    await waitFor(() => expect(form().getByLabelText('Razón social de la empresa')).toBeEnabled());
+    await fill(user, { website: 'infosol.com.co' });
+    await submit(user);
+    expect(await form().findByText(/Debe empezar por http:\/\/ o https:\/\//)).toBeInTheDocument();
   });
 });
