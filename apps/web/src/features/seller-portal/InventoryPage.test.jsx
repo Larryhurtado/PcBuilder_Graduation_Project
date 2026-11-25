@@ -86,7 +86,10 @@ describe('Inventario: resumen', () => {
     );
     expect(await summary().findByText('10')).toBeInTheDocument();
     expect(summary().getByText('1')).toBeInTheDocument();
-    expect(summary().getByText(formatCOP(average))).toBeInTheDocument();
+    // El número va grande y "COP" pequeño al lado, en una sola línea (H-019)
+    const money = summary().getByText(formatCOP(average).replace(/ COP$/, ''));
+    expect(money).toHaveTextContent(formatCOP(average));
+    expect(money).toHaveClass('whitespace-nowrap');
     expect(
       summary().getByText(
         `Rango: ${formatCOP(Math.min(...activePrices))} a ${formatCOP(Math.max(...activePrices))}`,
@@ -803,7 +806,7 @@ describe('Inventario: tabla de escritorio con el nombre más ancho (H-009)', () 
     await loaded();
     const header = screen.getByText('Condición y garantía').parentElement;
     expect(header.textContent).not.toMatch(/Garantía(?! y)/);
-    expect(header.className).toContain('xl:grid-cols-[minmax(0,1fr)_8.5rem_12.5rem_9rem_6rem]');
+    expect(header.className).toContain('xl:grid-cols-[minmax(0,1fr)_8rem_12.5rem_9rem_6rem]');
     // La celda propia de la garantía solo se ve en el celular; en escritorio va bajo la condición
     const row = rowOf(first.component.displayName);
     const [desktop, mobile] = row.getAllByText('Garantía 12 meses');
@@ -854,5 +857,16 @@ describe('Inventario: nombres accesibles que contienen el texto visible (H-026)'
     await open();
     await loaded();
     expect(nameMismatches(document.body)).toEqual([]);
+  });
+});
+
+describe('Inventario: cifras sin partir (H-019)', () => {
+  it('las cuatro tarjetas pasan a una sola fila solo desde 1536 px, donde caben las cifras grandes', async () => {
+    await open();
+    await loaded();
+    const grid = screen.getByRole('region', { name: 'Resumen del inventario' });
+    expect(grid.className).toContain('sm:grid-cols-2');
+    expect(grid.className).toContain('2xl:grid-cols-4');
+    expect(grid.className).not.toMatch(/(^|\s)xl:grid-cols-4/);
   });
 });
