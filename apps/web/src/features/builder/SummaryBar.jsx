@@ -52,7 +52,7 @@ export default function SummaryBar({ analysis }) {
               {summary.incompatible > 0 && (
                 <Chip
                   icon="cancel"
-                  className="bg-incompatible/15 text-incompatible motion-safe:animate-pulse"
+                  className="bg-incompatible/15 text-error motion-safe:animate-pulse"
                 >
                   {plural(summary.incompatible, 'Incompatible', 'Incompatibles')}
                 </Chip>

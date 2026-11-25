@@ -2,7 +2,7 @@ import Icon from './Icon.jsx';
 
 const styles = {
   ok: { icon: 'check', box: 'bg-compatible/12 text-compatible' },
-  fail: { icon: 'close', box: 'bg-incompatible/15 text-incompatible font-semibold' },
+  fail: { icon: 'close', box: 'bg-incompatible/15 text-error font-semibold' },
   unknown: { icon: 'help', box: 'bg-unverifiable/15 text-unverifiable' },
 };
 
