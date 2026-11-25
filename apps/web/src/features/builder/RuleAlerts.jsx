@@ -45,7 +45,7 @@ export default function RuleAlerts({ analysis, onPick }) {
               <Icon name="error" className="mt-0.5 shrink-0 text-[24px] text-incompatible" />
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded bg-incompatible/20 px-2 py-0.5 text-[11px] font-bold text-incompatible">
+                  <span className="rounded bg-incompatible/20 px-2 py-0.5 text-[11px] font-bold text-error">
                     {alertLabel(result)}
                   </span>
                   <span className="text-[12px] text-incompatible">{ruleNames[result.code]}</span>
