@@ -13,6 +13,8 @@ export default [
       'storage/**',
       'docs/**',
       'apps/web/public/mockServiceWorker.js',
+      'apps/web/playwright-report/**',
+      'apps/web/test-results/**',
     ],
   },
   js.configs.recommended,
@@ -23,12 +25,24 @@ export default [
   },
   // Backend, paquetes y archivos de configuración: Node.js
   {
-    files: ['apps/api/**/*.js', 'packages/**/*.js', '*.js', 'apps/web/*.js', 'tools/**/*.mjs'],
+    files: [
+      'apps/api/**/*.js',
+      'packages/**/*.js',
+      '*.js',
+      'apps/web/*.js',
+      'apps/web/e2e/**/*.js',
+      'tools/**/*.mjs',
+    ],
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: 'module',
       globals: globals.node,
     },
+  },
+  // Pruebas e2e (Playwright): corren en Node y ejecutan código dentro de la página (document)
+  {
+    files: ['apps/web/e2e/**/*.js'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   // Frontend: navegador y React
   {
