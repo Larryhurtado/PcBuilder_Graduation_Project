@@ -10,3 +10,7 @@ storage/
 Thumbs.db
 .vscode/
 .idea/
+
+# Resultados de las pruebas e2e (Playwright)
+test-results/
+playwright-report/
