@@ -48,7 +48,12 @@ export default function SearchForm({
   };
 
   return (
-    <form role="search" onSubmit={submit} className={`relative flex items-center ${className}`}>
+    <form
+      role="search"
+      aria-label="Buscar en PcBuilder"
+      onSubmit={submit}
+      className={`relative flex items-center ${className}`}
+    >
       <Icon
         name="search"
         className="pointer-events-none absolute left-3 text-[18px] text-outline"

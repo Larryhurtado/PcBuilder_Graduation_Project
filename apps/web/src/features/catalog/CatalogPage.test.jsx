@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { server } from '../../mocks/node.js';
+import { duplicateLandmarks, headingSkips, nameMismatches } from '../../test/a11y.js';
 import { renderApp } from '../../test/utils.jsx';
 import { useBuildStore } from '../builder/store.js';
 
@@ -471,7 +472,7 @@ describe('Catálogo: Al ensamble (HU-11)', () => {
     await waitFor(() => expect(names()).toHaveLength(5));
 
     const [first] = results().getAllByRole('button', {
-      name: 'Agregar al armado AMD Ryzen 5 7600',
+      name: 'Al ensamble: AMD Ryzen 5 7600',
     });
     await user.click(first);
 
@@ -487,10 +488,10 @@ describe('Catálogo: Al ensamble (HU-11)', () => {
     await waitFor(() => expect(names()).toHaveLength(5));
 
     await user.click(
-      results().getAllByRole('button', { name: 'Agregar al armado AMD Ryzen 5 7600' })[0],
+      results().getAllByRole('button', { name: 'Al ensamble: AMD Ryzen 5 7600' })[0],
     );
     await user.click(
-      results().getByRole('button', { name: 'Cambiar en el armado por AMD Ryzen 7 7800X3D' }),
+      results().getByRole('button', { name: 'Reemplazar en el armado por AMD Ryzen 7 7800X3D' }),
     );
 
     expect(useBuildStore.getState().parts.cpu.component.displayName).toBe('AMD Ryzen 7 7800X3D');
@@ -504,7 +505,7 @@ describe('Catálogo: Al ensamble (HU-11)', () => {
     renderApp('/catalogo?category=ram');
     await waitFor(() => expect(names()).toHaveLength(3));
 
-    await user.click(results().getAllByRole('button', { name: /^Agregar al armado/ })[0]);
+    await user.click(results().getAllByRole('button', { name: /^Al ensamble:/ })[0]);
     await user.click(screen.getByRole('button', { name: 'Cerrar aviso' }));
     expect(screen.queryByRole('link', { name: 'Ver armador' })).not.toBeInTheDocument();
   });
@@ -538,5 +539,28 @@ describe('Catálogo: ubicaciones que no cargan (H-017)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByRole('radiogroup', { name: 'Ciudad' })).toBeInTheDocument();
     expect(screen.queryByText('No pudimos cargar las ubicaciones.')).not.toBeInTheDocument();
+  });
+});
+
+describe('Catálogo: accesibilidad (H-026, H-030, H-031)', () => {
+  it('los títulos no se saltan niveles: las tarjetas van bajo un h2 "Ofertas"', async () => {
+    renderApp('/catalogo');
+    await screen.findAllByRole('article');
+    expect(screen.getByRole('heading', { level: 2, name: 'Ofertas' })).toBeInTheDocument();
+    expect(headingSkips(document.body)).toEqual([]);
+  });
+
+  it('los dos buscadores (el de la barra y el de la página) tienen nombres distintos', async () => {
+    renderApp('/catalogo');
+    await screen.findAllByRole('article');
+    expect(screen.getAllByRole('search')).toHaveLength(2);
+    expect(duplicateLandmarks(document.body, '[role="search"]')).toEqual([]);
+    expect(screen.getByRole('search', { name: 'Buscar en PcBuilder' })).toBeInTheDocument();
+  });
+
+  it('ningún botón o enlace tiene un nombre accesible que no contenga su texto visible', async () => {
+    renderApp('/catalogo');
+    await screen.findAllByRole('article');
+    expect(nameMismatches(document.body)).toEqual([]);
   });
 });

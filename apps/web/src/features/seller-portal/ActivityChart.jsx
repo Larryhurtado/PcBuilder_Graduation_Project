@@ -81,7 +81,11 @@ export default function ActivityChart({ days, metric }) {
           height="100%"
           initialDimension={{ width: 800, height: 288 }}
         >
-          <AreaChart data={data} margin={{ top: 12, right: 24, bottom: 0, left: 0 }}>
+          <AreaChart
+            data={data}
+            margin={{ top: 12, right: 24, bottom: 0, left: 0 }}
+            accessibilityLayer={false}
+          >
             <defs>
               <linearGradient id="actividad-relleno" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="var(--color-primary-container)" stopOpacity={0.55} />

@@ -6,6 +6,7 @@ import { demoUsers, signInMock } from '../../mocks/auth.js';
 import { offers as dataOffers, stores } from '../../mocks/data.js';
 import { server } from '../../mocks/node.js';
 import { formatCOP } from '../../shared/lib/format.js';
+import { nameMismatches } from '../../test/a11y.js';
 import { renderApp } from '../../test/utils.jsx';
 
 const [, seller] = demoUsers;
@@ -604,7 +605,7 @@ describe('Inventario: existencias, SKU y borradores', () => {
     await loaded();
     expect(rows()[0]).toHaveTextContent('SKU RYZ-76');
     expect(
-      within(rows()[0]).getByRole('button', { name: /Existencias de .*: 4. Cambiar/ }),
+      within(rows()[0]).getByRole('button', { name: /^4 en existencias de .*\. Cambiar$/ }),
     ).toBeInTheDocument();
     expect(rows()[0]).toHaveTextContent('Visible');
   });
@@ -616,7 +617,7 @@ describe('Inventario: existencias, SKU y borradores', () => {
     expect(rows()[0]).toHaveTextContent('Sin existencias');
     expect(rows()[0]).not.toHaveTextContent('Visible');
     expect(
-      within(rows()[0]).getByRole('button', { name: /Existencias de .*: 0. Cambiar/ }),
+      within(rows()[0]).getByRole('button', { name: /^0 en existencias de .*\. Cambiar$/ }),
     ).toBeInTheDocument();
   });
 
@@ -845,5 +846,13 @@ describe('Inventario: un decimal en el precio no se guarda como otro precio (H-0
   it('"1.849.000" con puntos de miles sí se guarda como 1849000', async () => {
     const calls = await editPrice('1.849.000');
     await waitFor(() => expect(calls).toEqual([{ priceCop: 1849000 }]));
+  });
+});
+
+describe('Inventario: nombres accesibles que contienen el texto visible (H-026)', () => {
+  it('el avatar del vendedor, las existencias y el resto de controles cumplen la regla', async () => {
+    await open();
+    await loaded();
+    expect(nameMismatches(document.body)).toEqual([]);
   });
 });

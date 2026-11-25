@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { components, findOffer } from '../../mocks/data.js';
 import { server } from '../../mocks/node.js';
+import { nameMismatches } from '../../test/a11y.js';
 import { renderApp } from '../../test/utils.jsx';
 import { useBuildStore } from '../builder/store.js';
 
@@ -170,9 +171,7 @@ describe('Ficha: agregar al armado', () => {
     await offersSection().findByRole('heading', { name: 'TecnoPasarela Cali', level: 3 });
 
     // El primero es el botón principal de la columna lateral (mejor oferta)
-    await user.click(
-      screen.getAllByRole('button', { name: 'Agregar al armado AMD Ryzen 5 7600' })[0],
-    );
+    await user.click(screen.getAllByRole('button', { name: 'Al ensamble: AMD Ryzen 5 7600' })[0]);
     expect(useBuildStore.getState().parts.cpu.priceCop).toBe(849000);
     expect(screen.getByRole('status')).toHaveTextContent('AMD Ryzen 5 7600 se agregó a tu armado.');
     expect(screen.getAllByText('En tu armado').length).toBeGreaterThan(0);
@@ -183,7 +182,7 @@ describe('Ficha: agregar al armado', () => {
     await open(ryzen);
     await offersSection().findByRole('heading', { name: 'TecnoPasarela Cali', level: 3 });
 
-    const buttons = offersSection().getAllByRole('button', { name: /Agregar al armado/ });
+    const buttons = offersSection().getAllByRole('button', { name: /Al ensamble:/ });
     await user.click(buttons[1]);
     await waitFor(() => expect(useBuildStore.getState().parts.cpu.priceCop).toBe(879000));
   });
@@ -195,7 +194,7 @@ describe('Ficha: agregar al armado', () => {
     await offersSection().findByRole('heading', { name: 'TecnoPasarela Cali', level: 3 });
 
     await user.click(
-      screen.getAllByRole('button', { name: /Cambiar en el armado por AMD Ryzen 5 7600/ })[0],
+      screen.getAllByRole('button', { name: /Reemplazar en el armado por AMD Ryzen 5 7600/ })[0],
     );
     expect(useBuildStore.getState().parts.cpu.component.displayName).toBe('AMD Ryzen 5 7600');
     expect(screen.getByRole('status')).toHaveTextContent('reemplazó a');
@@ -358,5 +357,14 @@ describe('Ficha: estados', () => {
   it('mientras carga muestra un marcador', () => {
     renderApp(`/producto/${components[0].id}`);
     expect(screen.getByRole('status', { name: 'Cargando producto' })).toBeInTheDocument();
+  });
+});
+
+describe('Ficha: nombres accesibles que contienen el texto visible (H-026)', () => {
+  it('"Al ensamble", "Ver tienda" y el resto de botones cumplen la regla', async () => {
+    renderApp(`/producto/${ryzen.id}`);
+    await screen.findByRole('heading', { level: 1, name: ryzen.displayName });
+    await screen.findAllByRole('button', { name: /^Al ensamble:/ });
+    expect(nameMismatches(document.body)).toEqual([]);
   });
 });

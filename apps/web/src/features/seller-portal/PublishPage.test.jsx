@@ -523,3 +523,11 @@ describe('Publicar: no se pide el componente antes de elegirlo (H-024)', () => {
     expect((await screen.findAllByText(ryzen.displayName)).length).toBeGreaterThan(0);
   });
 });
+
+describe('Publicar: contraste de las etiquetas de los pasos (H-028)', () => {
+  it('"Paso 01" no usa transparencia, que le quitaba contraste', async () => {
+    await open();
+    const label = screen.getByText('Paso 01');
+    expect(label).not.toHaveClass('opacity-80');
+  });
+});

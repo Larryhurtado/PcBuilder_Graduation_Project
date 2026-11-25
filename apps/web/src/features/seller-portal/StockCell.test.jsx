@@ -69,7 +69,7 @@ const open = async () => {
   return { ...utils, user: userEvent.setup() };
 };
 const trigger = (n) =>
-  screen.getByRole('button', { name: `Existencias de ${NAME}: ${n}. Cambiar` });
+  screen.getByRole('button', { name: `${n} en existencias de ${NAME}. Cambiar` });
 const panelQuery = () => screen.queryByRole('dialog', { name: `Existencias de ${NAME}` });
 const openPanel = async (user, n = 4) => {
   await user.click(trigger(n));
@@ -125,7 +125,7 @@ describe('Existencias: el panel', () => {
     expect(await screen.findByText(`${NAME}: existencias 4 → 3.`)).toBeInTheDocument();
     closed();
     expect(
-      await screen.findByRole('button', { name: `Existencias de ${NAME}: 3. Cambiar` }),
+      await screen.findByRole('button', { name: `3 en existencias de ${NAME}. Cambiar` }),
     ).toHaveFocus();
   });
 
@@ -255,7 +255,7 @@ describe('Existencias: deshacer y errores', () => {
     await user.click(await screen.findByRole('button', { name: 'Deshacer' }));
     await waitFor(() => expect(patches).toEqual([{ stock: 3 }, { stock: 4 }]));
     expect(
-      await screen.findByRole('button', { name: `Existencias de ${NAME}: 4. Cambiar` }),
+      await screen.findByRole('button', { name: `4 en existencias de ${NAME}. Cambiar` }),
     ).toBeInTheDocument();
   });
 
@@ -280,14 +280,16 @@ describe('Existencias: deshacer y errores', () => {
     await waitFor(() => expect(patches).toEqual([{ stock: null }]));
     expect(await screen.findByText('Control de existencias quitado.')).toBeInTheDocument();
     expect(
-      await screen.findByRole('button', { name: `Controlar las existencias de ${NAME}` }),
+      await screen.findByRole('button', {
+        name: `Sin control de existencias de ${NAME}. Controlar`,
+      }),
     ).toHaveTextContent('Sin control de existencias');
   });
 });
 
 describe('Existencias: ofertas sin control', () => {
   const controlButton = () =>
-    screen.getByRole('button', { name: `Controlar las existencias de ${NAME}` });
+    screen.getByRole('button', { name: `Sin control de existencias de ${NAME}. Controlar` });
 
   it('la línea dice "Sin control de existencias" y abre el panel de activación', async () => {
     withStock(null);
@@ -315,7 +317,7 @@ describe('Existencias: ofertas sin control', () => {
       await screen.findByText('Control de existencias activado: 10 unidades.'),
     ).toBeInTheDocument();
     expect(
-      await screen.findByRole('button', { name: `Existencias de ${NAME}: 10. Cambiar` }),
+      await screen.findByRole('button', { name: `10 en existencias de ${NAME}. Cambiar` }),
     ).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Deshacer' }));
     await waitFor(() => expect(patches).toEqual([{ stock: 10 }, { stock: null }]));

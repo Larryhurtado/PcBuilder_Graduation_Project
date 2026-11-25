@@ -155,9 +155,10 @@ export default function StockCell({ offer, canEdit, onSave }) {
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-label={
+          // El nombre empieza por el texto que se ve ("5 en existencias"), para el control por voz
           controlled
-            ? `Existencias de ${name}: ${saved}. Cambiar`
-            : `Controlar las existencias de ${name}`
+            ? `${saved} en existencias de ${name}. Cambiar`
+            : `Sin control de existencias de ${name}. Controlar`
         }
         title={canEdit ? undefined : 'Disponible cuando tu negocio esté verificado'}
         className={`tnum -ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-body-sm transition-colors hover:bg-surface hover:text-on-surface disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent aria-expanded:bg-surface ${

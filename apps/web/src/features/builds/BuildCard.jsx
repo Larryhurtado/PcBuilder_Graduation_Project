@@ -201,7 +201,7 @@ export default function BuildCard({ summary, detail, opening, onShare, onDelete,
           type="button"
           onClick={onOpen}
           disabled={!loaded || opening}
-          aria-label={`${status === 'fail' ? 'Corregir' : 'Abrir'} ${summary.name} en el asistente`}
+          aria-label={`${status === 'fail' ? 'Corregir en el asistente' : 'Abrir en el asistente'}: ${summary.name}`}
           className="flex h-11 items-center gap-1.5 rounded-xl bg-primary-container px-4 text-label-md text-on-primary-container transition-colors hover:bg-primary-container/90 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Icon name={status === 'fail' ? 'build' : 'edit'} className="text-[18px]" />

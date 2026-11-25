@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findOffer } from '../../mocks/data.js';
+import { duplicateLandmarks, nameMismatches } from '../../test/a11y.js';
 import { renderApp } from '../../test/utils.jsx';
 import { useBuildStore } from './store.js';
 
@@ -452,5 +453,30 @@ describe('Asistente de ensamblaje: enlaces con zona táctil amplia (H-016)', () 
       'py-2.5',
       '-my-2.5',
     );
+  });
+});
+
+describe('Asistente: accesibilidad (H-026, H-028, H-030)', () => {
+  it('la ayuda de compatibilidad es una región con nombre, distinta de las demás', () => {
+    setParts(compatible());
+    renderApp('/armador');
+    expect(
+      screen.getByRole('complementary', { name: 'Ayuda de compatibilidad' }),
+    ).toBeInTheDocument();
+    expect(duplicateLandmarks(document.body, 'aside')).toEqual([]);
+    expect(duplicateLandmarks(document.body, '[role="search"]')).toEqual([]);
+  });
+
+  it('"Ranura vacía" usa un color con contraste suficiente (no el gris de los datos secundarios)', () => {
+    renderApp('/armador');
+    const pill = screen.getAllByText('Ranura vacía')[0];
+    expect(pill).toHaveClass('text-on-surface-variant');
+    expect(pill).not.toHaveClass('text-outline');
+  });
+
+  it('los controles de las piezas tienen un nombre accesible que contiene su texto visible', () => {
+    setParts(compatible());
+    renderApp('/armador');
+    expect(nameMismatches(document.body)).toEqual([]);
   });
 });

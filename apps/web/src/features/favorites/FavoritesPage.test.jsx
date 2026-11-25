@@ -202,7 +202,7 @@ describe('Favoritos: agregar al armado', () => {
     const { user } = await open();
     await loaded();
     const button = cardOf('Ryzen 7 7800X3D').getByRole('button', {
-      name: /Cambiar en el armado por AMD Ryzen 7 7800X3D/,
+      name: /Reemplazar en el armado por AMD Ryzen 7 7800X3D/,
     });
     expect(button).toHaveTextContent('Reemplazar en el armado');
     await user.click(button);

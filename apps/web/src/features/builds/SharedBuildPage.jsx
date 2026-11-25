@@ -386,6 +386,7 @@ export default function SharedBuildPage() {
               al asistente.
             </p>
           )}
+          {restored && <h2 className="sr-only">Piezas del armado</h2>}
           {restored && (
             <ol className="space-y-space-sm">
               {rows.map((row) => (

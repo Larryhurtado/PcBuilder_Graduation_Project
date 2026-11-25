@@ -303,7 +303,7 @@ function PublishWizard({ offer }) {
                     {done ? <Icon name="check" className="text-[16px]" /> : index + 1}
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-label-sm uppercase tracking-wider opacity-80">
+                    <span className="block text-label-sm uppercase tracking-wider">
                       Paso {String(index + 1).padStart(2, '0')}
                     </span>
                     <span className="block truncate text-label-md">{item.label}</span>

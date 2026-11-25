@@ -64,7 +64,7 @@ function OfferRow({ offer, best, selected, multiple, onSelect, inBuild, replaces
               <span>{place(store)}</span>
               <Link
                 to={`/tiendas/${store.id}`}
-                aria-label={`Ver el perfil de ${store.name}`}
+                aria-label={`Ver tienda: ${store.name}`}
                 className="ml-1 inline-flex min-h-11 items-center text-label-sm text-primary hover:underline md:min-h-0"
               >
                 Ver tienda
