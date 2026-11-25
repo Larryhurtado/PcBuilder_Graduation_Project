@@ -130,7 +130,7 @@ export default function StoresPage() {
       className="flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 text-label-md text-on-surface-variant transition-colors hover:bg-surface-variant aria-pressed:bg-primary-container aria-pressed:text-on-primary-container"
     >
       {label}
-      {count !== undefined && <span className="tnum text-label-sm opacity-80">{count}</span>}
+      {count !== undefined && <span className="tnum text-label-sm">{count}</span>}
     </button>
   );
 

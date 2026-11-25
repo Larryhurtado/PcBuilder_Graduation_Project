@@ -117,18 +117,26 @@ describe('Ficha: galería de fotos', () => {
     withPhotos(dear, ['x', 'y']);
     const { user } = await open();
     await waitFor(() => expect(within(gallery()).getAllByRole('listitem')).toHaveLength(3));
-    await user.click(screen.getByRole('button', { name: `Ver las fotos de ${dear.store.name}` }));
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(`ver las fotos de ${dear.store.name}$`, 'i') }),
+    );
     await waitFor(() => expect(within(gallery()).getAllByRole('listitem')).toHaveLength(2));
     expect(shown()).toHaveAttribute('src', 'https://example.test/x.jpg');
     expect(within(gallery()).getByText(`Fotos de ${dear.store.name}`)).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: `Ver las fotos de ${dear.store.name}` }),
+      screen.getByRole('button', { name: new RegExp(`ver las fotos de ${dear.store.name}$`, 'i') }),
     ).toHaveAttribute('aria-pressed', 'true');
     expect(
-      screen.getByRole('button', { name: `Ver las fotos de ${cheap.store.name}` }),
+      screen.getByRole('button', {
+        name: new RegExp(`ver las fotos de ${cheap.store.name}$`, 'i'),
+      }),
     ).toHaveAttribute('aria-pressed', 'false');
     // volver a la primera oferta vuelve a su primera foto
-    await user.click(screen.getByRole('button', { name: `Ver las fotos de ${cheap.store.name}` }));
+    await user.click(
+      screen.getByRole('button', {
+        name: new RegExp(`ver las fotos de ${cheap.store.name}$`, 'i'),
+      }),
+    );
     await waitFor(() => expect(within(gallery()).getAllByRole('listitem')).toHaveLength(3));
     expect(counter()).toHaveTextContent('Foto 1 de 3');
   });
@@ -137,7 +145,9 @@ describe('Ficha: galería de fotos', () => {
     withPhotos(cheap, ['a', 'b']);
     const { user } = await open();
     await waitFor(() => expect(within(gallery()).getAllByRole('listitem')).toHaveLength(2));
-    await user.click(screen.getByRole('button', { name: `Ver las fotos de ${dear.store.name}` }));
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(`ver las fotos de ${dear.store.name}$`, 'i') }),
+    );
     expect(await screen.findByText(`${dear.store.name} no subió fotos.`)).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /^Fotos de/ })).toBeNull();
   });
@@ -152,7 +162,7 @@ describe('Ficha: galería de fotos', () => {
     withPhotos(cheap, ['a']);
     await open();
     const offersList = await screen.findByRole('region', { name: /Ofertas verificadas/ });
-    const buttons = within(offersList).getAllByRole('button', { name: /^Ver las fotos de/ });
+    const buttons = within(offersList).getAllByRole('button', { name: /ver las fotos de/i });
     expect(buttons).toHaveLength(2);
     expect(buttons[0].querySelector('img')).toHaveAttribute('src', 'https://example.test/a.jpg');
     expect(buttons[1].querySelector('img')).toBeNull(); // la otra tienda no tiene foto
@@ -227,7 +237,9 @@ describe('Ficha: notas del vendedor', () => {
     expect(within(notes).getByText(`Notas de ${cheap.store.name}`)).toBeInTheDocument();
     expect(notes).toHaveTextContent('Caja sellada');
     expect(notes).toHaveTextContent('Incluye cooler');
-    await user.click(screen.getByRole('button', { name: `Ver las fotos de ${dear.store.name}` }));
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(`ver las fotos de ${dear.store.name}$`, 'i') }),
+    );
     await waitFor(() =>
       expect(screen.getByRole('region', { name: 'Notas del vendedor' })).toHaveTextContent(
         'Garantía directa con la tienda',
@@ -239,7 +251,9 @@ describe('Ficha: notas del vendedor', () => {
     withNote(cheap, 'Solo la barata tiene notas');
     const { user } = await open();
     await screen.findByRole('region', { name: 'Notas del vendedor' });
-    await user.click(screen.getByRole('button', { name: `Ver las fotos de ${dear.store.name}` }));
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(`ver las fotos de ${dear.store.name}$`, 'i') }),
+    );
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Notas del vendedor' })).toBeNull(),
     );
@@ -260,7 +274,7 @@ describe('Ficha: logo de la tienda en la lista de ofertas', () => {
     });
     await open();
     const list = await screen.findByRole('region', { name: /Ofertas verificadas/ });
-    const buttons = within(list).getAllByRole('button', { name: /^Ver las fotos de/ });
+    const buttons = within(list).getAllByRole('button', { name: /ver las fotos de/i });
     const mine = buttons.find((button) =>
       button.getAttribute('aria-label').includes(cheap.store.name),
     );
@@ -298,7 +312,9 @@ describe('Ficha: enlaces a la tienda', () => {
 
   it('elegir las fotos de una tienda no cambia de página', async () => {
     const { user, router } = await open();
-    await user.click(screen.getByRole('button', { name: `Ver las fotos de ${dear.store.name}` }));
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(`ver las fotos de ${dear.store.name}$`, 'i') }),
+    );
     expect(router.state.location.pathname).toBe(`/producto/${ryzen.id}`);
   });
 });

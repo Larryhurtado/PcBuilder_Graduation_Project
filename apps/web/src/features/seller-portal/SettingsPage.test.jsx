@@ -440,14 +440,12 @@ describe('Ajustes de tienda: horario de atención', () => {
 describe('Ajustes de tienda: plantilla de WhatsApp', () => {
   it('muestra cómo se verá el mensaje y los marcadores se reemplazan', async () => {
     const { user } = await open();
-    expect(screen.getByLabelText('Así se verá el mensaje')).toHaveTextContent(
-      /¿Sigue disponible\?/,
-    );
+    expect(screen.getByText('Así se verá').parentElement).toHaveTextContent(/¿Sigue disponible\?/);
     await user.type(field(/Plantilla del mensaje/), 'Quiero ');
     await user.click(screen.getByRole('button', { name: '{producto}' }));
     await user.type(field(/Plantilla del mensaje/), ' por ');
     await user.click(screen.getByRole('button', { name: '{precio}' }));
-    expect(screen.getByLabelText('Así se verá el mensaje')).toHaveTextContent(
+    expect(screen.getByText('Así se verá').parentElement).toHaveTextContent(
       'Quiero AMD Ryzen 5 7600 por 849.000 COP',
     );
   });

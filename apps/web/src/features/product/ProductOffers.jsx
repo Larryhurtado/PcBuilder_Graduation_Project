@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { formatCOP, formatLocation, formatWarranty } from '../../shared/lib/format.js';
+import { formatCOP, formatLocation, formatWarranty, initials } from '../../shared/lib/format.js';
 import ConditionChip from '../../shared/ui/ConditionChip.jsx';
 import Icon from '../../shared/ui/Icon.jsx';
 import OfferThumb from '../../shared/ui/OfferThumb.jsx';
@@ -26,7 +26,11 @@ function OfferRow({ offer, best, selected, multiple, onSelect, inBuild, replaces
             type="button"
             onClick={() => onSelect(offer.offerId)}
             aria-pressed={selected}
-            aria-label={`Ver las fotos de ${store.name}`}
+            aria-label={
+              offer.coverImageUrl || store.logoUrl
+                ? `Ver las fotos de ${store.name}`
+                : `${initials(store.name)}: ver las fotos de ${store.name}`
+            }
             className="shrink-0 rounded-xl outline-offset-2"
           >
             {offer.coverImageUrl ? (

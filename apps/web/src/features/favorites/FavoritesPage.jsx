@@ -158,7 +158,7 @@ export default function FavoritesPage() {
       className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface px-4 text-label-md text-on-surface-variant transition-colors hover:bg-surface-variant aria-pressed:bg-primary-container aria-pressed:text-on-primary-container"
     >
       {label}
-      <span className="tnum text-label-sm opacity-80">{count}</span>
+      <span className="tnum text-label-sm">{count}</span>
     </button>
   );
 
