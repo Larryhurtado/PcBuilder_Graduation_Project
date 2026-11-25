@@ -43,7 +43,7 @@ export default function BuildSidebar({
             </span>
           </div>
           {conflicts > 0 && (
-            <span className="rounded bg-incompatible/15 px-2.5 py-1 text-[11px] font-bold text-incompatible">
+            <span className="rounded bg-incompatible/15 px-2.5 py-1 text-[11px] font-bold text-error">
               {conflicts} {conflicts === 1 ? 'Conflicto' : 'Conflictos'}
             </span>
           )}
