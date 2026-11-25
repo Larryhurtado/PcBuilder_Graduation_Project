@@ -40,3 +40,13 @@ describe('Contraste del tema (H-028, WCAG 1.4.3: 4,5:1 para texto normal)', () =
     );
   });
 });
+
+describe('Contraste del texto "incompatible" sobre su tinte (H-043)', () => {
+  it('el sello y la línea de conflicto del Asistente usan un rojo claro que se lee sobre el tinte', () => {
+    const error = token('error');
+    // Tinte del rojo al 15 % sobre las superficies donde axe midió el sello y la línea de la lista
+    for (const tint of ['#583438', '#452d31']) {
+      expect(contrast(error, tint), `${error} sobre ${tint}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

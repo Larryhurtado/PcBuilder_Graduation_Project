@@ -63,7 +63,7 @@ export default function QuoteSheet({ parts, analysis, name }) {
         <caption className="sr-only">Piezas del armado con su comercio y precio</caption>
         <thead>
           <tr className="bg-gray-100 uppercase text-gray-700">
-            <th scope="col" className="p-2 font-semibold">
+            <th scope="col" className="hidden p-2 font-semibold sm:table-cell print:table-cell">
               Ranura
             </th>
             <th scope="col" className="p-2 font-semibold">
@@ -87,12 +87,20 @@ export default function QuoteSheet({ parts, analysis, name }) {
             if (!offer) {
               return (
                 <tr key={slot.category} className="text-gray-500">
-                  <th scope="row" className="p-2 text-left font-medium uppercase">
+                  <th
+                    scope="row"
+                    className="hidden p-2 text-left font-medium uppercase sm:table-cell print:table-cell"
+                  >
                     {slot.short}
                   </th>
-                  <td className="p-2 italic" colSpan={3}>
+                  <td className="p-2 italic">
+                    <span className="block text-[11px] font-medium uppercase not-italic sm:hidden print:hidden">
+                      {slot.short}
+                    </span>
                     Pendiente de selección
                   </td>
+                  <td className="hidden p-2 md:table-cell print:table-cell" />
+                  <td className="hidden p-2 sm:table-cell print:table-cell" />
                   <td className="p-2 text-right">—</td>
                 </tr>
               );
@@ -101,11 +109,16 @@ export default function QuoteSheet({ parts, analysis, name }) {
               <tr key={slot.category} className={conflict ? 'bg-red-50 text-red-800' : ''}>
                 <th
                   scope="row"
-                  className={`p-2 text-left font-medium uppercase ${conflict ? 'text-red-700' : 'text-gray-600'}`}
+                  className={`hidden p-2 text-left font-medium uppercase sm:table-cell print:table-cell ${conflict ? 'text-red-700' : 'text-gray-600'}`}
                 >
                   {slot.short}
                 </th>
                 <td className="p-2 font-semibold">
+                  <span
+                    className={`block text-[11px] font-medium uppercase sm:hidden print:hidden ${conflict ? 'text-red-700' : 'text-gray-600'}`}
+                  >
+                    {slot.short}
+                  </span>
                   {offer.component.displayName}
                   <span className="mt-0.5 block text-[11px] font-normal text-gray-600 sm:hidden print:hidden">
                     {offer.store.name} · {offer.store.city}
@@ -126,10 +139,10 @@ export default function QuoteSheet({ parts, analysis, name }) {
         </tbody>
         <tfoot>
           <tr className="bg-gray-100 font-semibold text-gray-900">
-            {/* El pie ocupa todas las columnas visibles: 2 en móvil, 3 desde sm y 4 desde md o al imprimir */}
+            {/* El pie ocupa todas las columnas visibles: 1 en móvil, 3 desde sm y 4 desde md o al imprimir */}
             <td
               className="p-2.5 text-right text-[11px] uppercase tracking-wider sm:hidden print:hidden"
-              colSpan={2}
+              colSpan={1}
             >
               Total estimado de componentes:
             </td>
