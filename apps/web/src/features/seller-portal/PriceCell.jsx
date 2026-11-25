@@ -1,31 +1,35 @@
 import { useState } from 'react';
 import { ApiError, getErrorMessage } from '../../shared/api/client.js';
 import { formatCOP } from '../../shared/lib/format.js';
+import { parseWholeNumber } from '../../shared/lib/numbers.js';
 import Icon from '../../shared/ui/Icon.jsx';
 
 const MAX_PRICE = 999_999_999_999;
 
 /**
- * Qué está mal en el precio escrito, o null si sirve. Distingue lo vacío o con letras, el 0 y el
- * que pasa del máximo (12 dígitos), para que el mensaje diga qué corregir.
+ * Qué está mal en el precio escrito, o null si sirve. Distingue lo vacío, lo que no es un entero
+ * (letras, decimales, un punto que no separa miles), el 0 y el que pasa del máximo (12 dígitos),
+ * para que el mensaje diga qué corregir.
  * @param {string} text
  */
 export function priceProblem(text) {
-  const digits = String(text).replace(/[.\s]/g, '');
-  if (digits === '') return 'Escribe el precio en pesos, por ejemplo 1.849.000';
-  if (!/^\d+$/.test(digits)) return 'Escribe solo números enteros, sin decimales ni símbolos';
-  const value = Number(digits);
+  if (String(text).trim() === '') return 'Escribe el precio en pesos, por ejemplo 1.849.000';
+  const value = parseWholeNumber(text);
+  if (value === null) {
+    return 'Escribe solo números enteros, sin decimales ni símbolos. El punto solo separa los miles (1.849.000)';
+  }
   if (value <= 0) return 'El precio debe ser mayor que 0';
   if (value > MAX_PRICE) return 'El precio máximo es $ 999.999.999.999 COP';
   return null;
 }
 
-/** Precio escrito por el vendedor ("1.849.000" o "1849000") a entero, o null si no es válido. */
+/**
+ * Precio escrito por el vendedor ("1.849.000" o "1849000") a entero, o null si no es válido. Un
+ * punto que no agrupa de a tres cifras ("10.5") no es válido: no se lee como 105.
+ */
 export function parsePrice(text) {
-  const digits = text.replace(/[.\s]/g, '');
-  if (!/^\d+$/.test(digits)) return null;
-  const value = Number(digits);
-  return value > 0 && value <= MAX_PRICE ? value : null;
+  const value = parseWholeNumber(text);
+  return value !== null && value > 0 && value <= MAX_PRICE ? value : null;
 }
 
 /**

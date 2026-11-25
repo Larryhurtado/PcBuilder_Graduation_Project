@@ -7,6 +7,20 @@ export const percent = new Intl.NumberFormat('es-CO', {
   minimumFractionDigits: 1,
 });
 
+/**
+ * Un monto en pesos para una tarjeta de cifras: el número grande y "COP" pequeño al lado. Así
+ * "$ 1.680.000 COP" no se parte en tres líneas en una tarjeta angosta.
+ * @param {{ amount: number }} props
+ */
+export function Money({ amount }) {
+  return (
+    <span className="whitespace-nowrap">
+      $ {number.format(amount)}{' '}
+      <span className="text-label-md font-normal text-on-surface-variant">COP</span>
+    </span>
+  );
+}
+
 /** Superficie de una tarjeta del portal. */
 // min-w-0: dentro de una rejilla la tarjeta se encoge en vez de ensancharse con un nombre largo
 export const card = 'min-w-0 rounded-2xl bg-surface-container p-space-lg';

@@ -496,3 +496,38 @@ describe('Publicar: guardar borrador', () => {
     expect(screen.getByRole('button', { name: 'Publicar oferta ahora' })).toBeDisabled();
   });
 });
+
+describe('Publicar: no se pide el componente antes de elegirlo (H-024)', () => {
+  it('al elegir categoría y marca no hay ninguna petición a /components/ sin identificador', async () => {
+    const urls = [];
+    const listener = ({ request }) => urls.push(new URL(request.url));
+    server.events.on('request:start', listener);
+    const { user } = await open();
+    await user.selectOptions(screen.getByLabelText('Categoría'), ryzen.category);
+    await screen.findByRole('option', { name: ryzen.brand });
+    await user.selectOptions(screen.getByLabelText('Marca'), ryzen.brand);
+    await screen.findByRole('option', { name: ryzen.displayName });
+    server.events.removeListener('request:start', listener);
+    expect(urls.filter((url) => /\/components\/?$/.test(url.pathname))).toEqual([]);
+    // Tampoco se piden las ofertas de "ningún" componente (traerían todo el catálogo)
+    expect(
+      urls.filter((url) => url.pathname.endsWith('/offers') && url.searchParams.has('componentId')),
+    ).toEqual([]);
+  });
+
+  it('al elegir el modelo sí se pide la ficha de ese componente', async () => {
+    const { user } = await open();
+    await pickComponent(user);
+    await user.click(screen.getByRole('button', { name: 'Confirmar componente y continuar' }));
+    await stepHeading('Condiciones comerciales');
+    expect((await screen.findAllByText(ryzen.displayName)).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Publicar: contraste de las etiquetas de los pasos (H-028)', () => {
+  it('"Paso 01" no usa transparencia, que le quitaba contraste', async () => {
+    await open();
+    const label = screen.getByText('Paso 01');
+    expect(label).not.toHaveClass('opacity-80');
+  });
+});

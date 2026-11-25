@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { demoUsers, signInMock } from '../../mocks/auth.js';
 import { findOffer } from '../../mocks/data.js';
 import { server } from '../../mocks/node.js';
+import { nameMismatches } from '../../test/a11y.js';
 import { renderApp } from '../../test/utils.jsx';
 import { useBuildStore } from '../builder/store.js';
 
@@ -79,11 +80,11 @@ describe('Armados guardados: lista', () => {
     const broken = card('Económico para esports');
     expect(broken.getByText(/Socket CPU/i)).toBeInTheDocument();
     expect(
-      broken.getByRole('button', { name: 'Corregir Económico para esports en el asistente' }),
+      broken.getByRole('button', { name: 'Corregir en el asistente: Económico para esports' }),
     ).toBeInTheDocument();
     expect(
       card('Setup Gaming AM5').getByRole('button', {
-        name: 'Abrir Setup Gaming AM5 en el asistente',
+        name: 'Abrir en el asistente: Setup Gaming AM5',
       }),
     ).toBeInTheDocument();
   });
@@ -222,7 +223,7 @@ describe('Armados guardados: abrir en el asistente', () => {
     await loadedAll();
     await user.click(
       card('Setup Gaming AM5').getByRole('button', {
-        name: 'Abrir Setup Gaming AM5 en el asistente',
+        name: 'Abrir en el asistente: Setup Gaming AM5',
       }),
     );
     await inAssistant(router);
@@ -251,7 +252,7 @@ describe('Armados guardados: abrir en el asistente', () => {
     await loadedAll();
     await user.click(
       card('Setup Gaming AM5').getByRole('button', {
-        name: 'Abrir Setup Gaming AM5 en el asistente',
+        name: 'Abrir en el asistente: Setup Gaming AM5',
       }),
     );
     const dialog = within(await screen.findByRole('dialog'));
@@ -271,7 +272,7 @@ describe('Armados guardados: abrir en el asistente', () => {
     await loadedAll();
     await user.click(
       card('Setup Gaming AM5').getByRole('button', {
-        name: 'Abrir Setup Gaming AM5 en el asistente',
+        name: 'Abrir en el asistente: Setup Gaming AM5',
       }),
     );
     const dialog = within(await screen.findByRole('dialog'));
@@ -306,7 +307,7 @@ describe('Armados guardados: abrir en el asistente', () => {
     await loadedAll();
     await user.click(
       card('Setup Gaming AM5').getByRole('button', {
-        name: 'Abrir Setup Gaming AM5 en el asistente',
+        name: 'Abrir en el asistente: Setup Gaming AM5',
       }),
     );
     await inAssistant(router);
@@ -330,7 +331,7 @@ describe('Armados guardados: abrir en el asistente', () => {
     await loadedAll();
     await user.click(
       card('Setup Gaming AM5').getByRole('button', {
-        name: 'Abrir Setup Gaming AM5 en el asistente',
+        name: 'Abrir en el asistente: Setup Gaming AM5',
       }),
     );
     await inAssistant(router);
@@ -350,7 +351,7 @@ describe('Armados guardados: abrir en el asistente', () => {
     await loadedAll();
     await user.click(
       card('Setup Gaming AM5').getByRole('button', {
-        name: 'Abrir Setup Gaming AM5 en el asistente',
+        name: 'Abrir en el asistente: Setup Gaming AM5',
       }),
     );
     expect(await screen.findByText(/no se pudo abrir/)).toBeInTheDocument();
@@ -402,7 +403,7 @@ describe('Armados guardados: estados', () => {
     ).toBeInTheDocument();
     expect(gaming.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
     expect(
-      gaming.getByRole('button', { name: 'Abrir Setup Gaming AM5 en el asistente' }),
+      gaming.getByRole('button', { name: 'Abrir en el asistente: Setup Gaming AM5' }),
     ).toBeDisabled();
     expect(await card('Estación de trabajo').findByText('Con advertencias')).toBeInTheDocument();
   });
@@ -417,5 +418,14 @@ describe('Armados guardados: estados', () => {
     const { router } = renderApp('/cuenta/armados');
     await screen.findByRole('heading', { level: 1, name: 'Ingresar a tu cuenta' });
     expect(location(router)).toBe('/ingresar?next=%2Fcuenta%2Farmados');
+  });
+});
+
+describe('Armados guardados: nombres accesibles que contienen el texto visible (H-026)', () => {
+  it('"Abrir en el asistente" y "Corregir en el asistente" cumplen la regla', async () => {
+    signInMock(demoUsers[0]);
+    renderApp('/cuenta/armados');
+    await screen.findByRole('button', { name: 'Abrir en el asistente: Setup Gaming AM5' });
+    expect(nameMismatches(document.body)).toEqual([]);
   });
 });

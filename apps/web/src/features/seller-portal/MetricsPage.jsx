@@ -294,37 +294,33 @@ export default function MetricsPage() {
               </h2>
               {best && worst ? (
                 <dl className="space-y-space-sm">
-                  <div className="flex items-start gap-space-sm rounded-xl bg-surface p-space-sm">
-                    <Icon name="trending_up" className="mt-0.5 text-[22px] text-compatible" />
-                    <div>
-                      <dt className="text-label-sm uppercase tracking-wider text-outline">
-                        Mejor día
-                      </dt>
-                      <dd className="text-label-md text-on-surface">
-                        {upperFirst(longDay(best.day))}
-                      </dd>
-                      <dd className="tnum text-body-sm text-on-surface-variant">
-                        {number.format(best.whatsappClicks)}{' '}
-                        {best.whatsappClicks === 1 ? 'clic' : 'clics'} · {number.format(best.views)}{' '}
-                        visitas
-                      </dd>
-                    </div>
+                  <div className="space-y-0.5 rounded-xl bg-surface p-space-sm">
+                    <dt className="flex items-center gap-space-sm text-label-sm uppercase tracking-wider text-outline">
+                      <Icon name="trending_up" className="text-[22px] text-compatible" />
+                      Mejor día
+                    </dt>
+                    <dd className="pl-[calc(22px+var(--spacing-space-sm))] text-label-md text-on-surface">
+                      {upperFirst(longDay(best.day))}
+                    </dd>
+                    <dd className="tnum pl-[calc(22px+var(--spacing-space-sm))] text-body-sm text-on-surface-variant">
+                      {number.format(best.whatsappClicks)}{' '}
+                      {best.whatsappClicks === 1 ? 'clic' : 'clics'} · {number.format(best.views)}{' '}
+                      visitas
+                    </dd>
                   </div>
-                  <div className="flex items-start gap-space-sm rounded-xl bg-surface p-space-sm">
-                    <Icon name="trending_down" className="mt-0.5 text-[22px] text-incompatible" />
-                    <div>
-                      <dt className="text-label-sm uppercase tracking-wider text-outline">
-                        Día más flojo
-                      </dt>
-                      <dd className="text-label-md text-on-surface">
-                        {upperFirst(longDay(worst.day))}
-                      </dd>
-                      <dd className="tnum text-body-sm text-on-surface-variant">
-                        {number.format(worst.whatsappClicks)}{' '}
-                        {worst.whatsappClicks === 1 ? 'clic' : 'clics'} ·{' '}
-                        {number.format(worst.views)} visitas
-                      </dd>
-                    </div>
+                  <div className="space-y-0.5 rounded-xl bg-surface p-space-sm">
+                    <dt className="flex items-center gap-space-sm text-label-sm uppercase tracking-wider text-outline">
+                      <Icon name="trending_down" className="text-[22px] text-incompatible" />
+                      Día más flojo
+                    </dt>
+                    <dd className="pl-[calc(22px+var(--spacing-space-sm))] text-label-md text-on-surface">
+                      {upperFirst(longDay(worst.day))}
+                    </dd>
+                    <dd className="tnum pl-[calc(22px+var(--spacing-space-sm))] text-body-sm text-on-surface-variant">
+                      {number.format(worst.whatsappClicks)}{' '}
+                      {worst.whatsappClicks === 1 ? 'clic' : 'clics'} · {number.format(worst.views)}{' '}
+                      visitas
+                    </dd>
                   </div>
                 </dl>
               ) : (

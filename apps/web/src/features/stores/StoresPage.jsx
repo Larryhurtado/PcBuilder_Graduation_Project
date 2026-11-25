@@ -288,6 +288,7 @@ export default function StoresPage() {
               {capped && !hasFilters ? ' (las primeras 50)' : ''}
               {prioritized ? ` · primero las de ${preferredCity}` : ''}
             </p>
+            <h2 className="sr-only">Tiendas verificadas</h2>
             <ul
               className={`${gridClass} transition-opacity motion-reduce:transition-none ${
                 refreshing ? 'opacity-60' : ''

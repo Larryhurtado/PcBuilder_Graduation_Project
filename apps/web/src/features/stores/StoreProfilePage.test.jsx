@@ -251,7 +251,7 @@ describe('Perfil de tienda: ofertas', () => {
     const user = userEvent.setup();
     await open();
     const [card] = await cards();
-    await user.click(within(card).getByRole('button', { name: /Agregar al armado/ }));
+    await user.click(within(card).getByRole('button', { name: /Al ensamble:/ }));
     expect(Object.keys(useBuildStore.getState().parts)).toHaveLength(1);
     expect(screen.getByText(/se agregó a tu armado/)).toBeInTheDocument();
   });

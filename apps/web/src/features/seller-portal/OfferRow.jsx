@@ -10,7 +10,7 @@ import StockCell from './StockCell.jsx';
 /** Columnas de la tabla en pantallas grandes; en el celular cada oferta es una tarjeta. */
 // La tabla de columnas solo desde 1280 px (con el menú lateral del portal en 1024 px no cabe): por
 // debajo cada oferta es una tarjeta. La garantía va debajo de la condición para darle ancho al nombre.
-export const COLUMNS = 'xl:grid-cols-[minmax(0,1fr)_8.5rem_12.5rem_9rem_6rem]';
+export const COLUMNS = 'xl:grid-cols-[minmax(0,1fr)_8rem_12.5rem_9rem_6rem]';
 
 function Label({ children }) {
   return (
@@ -43,7 +43,7 @@ export default function OfferRow({
 
   return (
     <li
-      className={`grid gap-space-sm md:grid-cols-2 rounded-2xl bg-surface-container p-space-md xl:items-center xl:gap-space-md xl:rounded-none xl:bg-transparent xl:px-space-lg xl:py-space-sm ${COLUMNS}`}
+      className={`grid gap-space-sm md:grid-cols-2 rounded-2xl bg-surface-container p-space-md xl:items-center xl:gap-space-sm xl:rounded-none xl:bg-transparent xl:px-space-lg xl:py-space-sm ${COLUMNS}`}
     >
       <div className="flex min-w-0 items-center gap-space-sm md:col-span-2 xl:col-span-1">
         <OfferThumb

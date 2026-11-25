@@ -6,6 +6,7 @@ import { demoUsers, signInMock } from '../../mocks/auth.js';
 import { offers as dataOffers, stores } from '../../mocks/data.js';
 import { server } from '../../mocks/node.js';
 import { formatCOP } from '../../shared/lib/format.js';
+import { nameMismatches } from '../../test/a11y.js';
 import { renderApp } from '../../test/utils.jsx';
 
 const [, seller] = demoUsers;
@@ -85,7 +86,10 @@ describe('Inventario: resumen', () => {
     );
     expect(await summary().findByText('10')).toBeInTheDocument();
     expect(summary().getByText('1')).toBeInTheDocument();
-    expect(summary().getByText(formatCOP(average))).toBeInTheDocument();
+    // El número va grande y "COP" pequeño al lado, en una sola línea (H-019)
+    const money = summary().getByText(formatCOP(average).replace(/ COP$/, ''));
+    expect(money).toHaveTextContent(formatCOP(average));
+    expect(money).toHaveClass('whitespace-nowrap');
     expect(
       summary().getByText(
         `Rango: ${formatCOP(Math.min(...activePrices))} a ${formatCOP(Math.max(...activePrices))}`,
@@ -604,7 +608,7 @@ describe('Inventario: existencias, SKU y borradores', () => {
     await loaded();
     expect(rows()[0]).toHaveTextContent('SKU RYZ-76');
     expect(
-      within(rows()[0]).getByRole('button', { name: /Existencias de .*: 4. Cambiar/ }),
+      within(rows()[0]).getByRole('button', { name: /^4 en existencias de .*\. Cambiar$/ }),
     ).toBeInTheDocument();
     expect(rows()[0]).toHaveTextContent('Visible');
   });
@@ -616,7 +620,7 @@ describe('Inventario: existencias, SKU y borradores', () => {
     expect(rows()[0]).toHaveTextContent('Sin existencias');
     expect(rows()[0]).not.toHaveTextContent('Visible');
     expect(
-      within(rows()[0]).getByRole('button', { name: /Existencias de .*: 0. Cambiar/ }),
+      within(rows()[0]).getByRole('button', { name: /^0 en existencias de .*\. Cambiar$/ }),
     ).toBeInTheDocument();
   });
 
@@ -802,11 +806,67 @@ describe('Inventario: tabla de escritorio con el nombre más ancho (H-009)', () 
     await loaded();
     const header = screen.getByText('Condición y garantía').parentElement;
     expect(header.textContent).not.toMatch(/Garantía(?! y)/);
-    expect(header.className).toContain('xl:grid-cols-[minmax(0,1fr)_8.5rem_12.5rem_9rem_6rem]');
+    expect(header.className).toContain('xl:grid-cols-[minmax(0,1fr)_8rem_12.5rem_9rem_6rem]');
     // La celda propia de la garantía solo se ve en el celular; en escritorio va bajo la condición
     const row = rowOf(first.component.displayName);
     const [desktop, mobile] = row.getAllByText('Garantía 12 meses');
     expect(mobile.parentElement).toHaveClass('xl:hidden');
     expect(desktop).toHaveClass('hidden', 'xl:block');
+  });
+});
+
+describe('Inventario: un decimal en el precio no se guarda como otro precio (H-018)', () => {
+  const editPrice = async (text) => {
+    const calls = [];
+    server.use(
+      http.patch(route('/seller/offers/:id'), async ({ request }) => {
+        calls.push(await request.clone().json());
+        return undefined;
+      }),
+    );
+    const { user } = await open();
+    await loaded();
+    await user.click(
+      rowOf(first.component.displayName).getByRole('button', { name: /Editar el precio/ }),
+    );
+    const input = screen.getByRole('textbox', { name: /Nuevo precio/ });
+    await user.clear(input);
+    await user.type(input, text);
+    await user.keyboard('{Enter}');
+    return calls;
+  };
+
+  it('"10.5" se rechaza con un mensaje claro y no llama a la API', async () => {
+    const calls = await editPrice('10.5');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /solo números enteros.*El punto solo separa los miles/,
+    );
+    expect(calls).toHaveLength(0);
+    // El campo sigue abierto con lo que se escribió, para corregirlo
+    expect(screen.getByRole('textbox', { name: /Nuevo precio/ })).toHaveValue('10.5');
+  });
+
+  it('"1.849.000" con puntos de miles sí se guarda como 1849000', async () => {
+    const calls = await editPrice('1.849.000');
+    await waitFor(() => expect(calls).toEqual([{ priceCop: 1849000 }]));
+  });
+});
+
+describe('Inventario: nombres accesibles que contienen el texto visible (H-026)', () => {
+  it('el avatar del vendedor, las existencias y el resto de controles cumplen la regla', async () => {
+    await open();
+    await loaded();
+    expect(nameMismatches(document.body)).toEqual([]);
+  });
+});
+
+describe('Inventario: cifras sin partir (H-019)', () => {
+  it('las cuatro tarjetas pasan a una sola fila solo desde 1536 px, donde caben las cifras grandes', async () => {
+    await open();
+    await loaded();
+    const grid = screen.getByRole('region', { name: 'Resumen del inventario' });
+    expect(grid.className).toContain('sm:grid-cols-2');
+    expect(grid.className).toContain('2xl:grid-cols-4');
+    expect(grid.className).not.toMatch(/(^|\s)xl:grid-cols-4/);
   });
 });

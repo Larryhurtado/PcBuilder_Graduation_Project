@@ -99,7 +99,7 @@ describe('Marco del portal del vendedor', () => {
 
   it('el avatar lleva a la cuenta y muestra las iniciales', async () => {
     await open();
-    const link = topbar().getByRole('link', { name: 'Mi cuenta' });
+    const link = topbar().getByRole('link', { name: /^Mi cuenta \(/ });
     expect(link).toHaveAttribute('href', '/cuenta');
     expect(link).toHaveTextContent('VV');
   });

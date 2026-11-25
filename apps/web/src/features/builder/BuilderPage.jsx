@@ -4,6 +4,7 @@ import { ApiError, getErrorMessage } from '../../shared/api/client.js';
 import { PLATFORM_NAME } from '../../shared/config.js';
 import { copyText } from '../../shared/lib/clipboard.js';
 import { printPage } from '../../shared/lib/print.js';
+import { useSession } from '../../shared/session/useSession.js';
 import PrintOnly from '../../shared/ui/PrintOnly.jsx';
 import { formatCOPAmount } from '../../shared/lib/format.js';
 import Container from '../../shared/ui/Container.jsx';
@@ -86,6 +87,7 @@ export default function BuilderPage() {
   const [shareNotice, setShareNotice] = useState(null);
 
   /** Crea el armado sin sesión (si cambió desde la última vez) y copia su enlace. */
+  const { user } = useSession();
   const share = async () => {
     if (analysis.count === 0 || sharing) return;
     setSharing(true);
@@ -94,7 +96,12 @@ export default function BuilderPage() {
       const copied = await copyText(buildShareUrl(code));
       setShareNotice(
         copied
-          ? { message: `Enlace copiado. Código ${code}.` }
+          ? {
+              // Con sesión el enlace es un armado guardado en la cuenta: se dice
+              message: `Enlace copiado. Código ${code}.${
+                user ? ' Tu armado también quedó guardado en Mis armados.' : ''
+              }`,
+            }
           : { tone: 'error', message: `No se pudo copiar. El código del armado es ${code}.` },
       );
     } catch (error) {

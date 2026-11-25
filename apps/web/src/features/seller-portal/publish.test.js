@@ -193,3 +193,13 @@ describe('existencias y SKU', () => {
     expect(toEditBody(draftFromOffer(old), old)).toEqual({});
   });
 });
+
+describe('H-018: existencias con punto', () => {
+  it('un decimal no se lee como otro número; los miles con punto sí', () => {
+    expect(parseStock('1.5')).toBeUndefined();
+    expect(parseStock('10.5')).toBeUndefined();
+    expect(parseStock('1.000')).toBe(1000);
+    expect(parseStock('25')).toBe(25);
+    expect(parseStock('')).toBeNull();
+  });
+});

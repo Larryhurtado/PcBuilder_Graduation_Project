@@ -188,7 +188,10 @@ export default function BuildSidebar({
         </div>
       </section>
 
-      <aside className="space-y-space-xs rounded-2xl bg-surface-container p-space-md">
+      <aside
+        aria-label="Ayuda de compatibilidad"
+        className="space-y-space-xs rounded-2xl bg-surface-container p-space-md"
+      >
         <div className="flex items-center gap-2 text-secondary">
           <Icon name="help_center" className="text-[20px]" />
           <h2 className="text-label-md font-semibold">¿Dudas de compatibilidad?</h2>

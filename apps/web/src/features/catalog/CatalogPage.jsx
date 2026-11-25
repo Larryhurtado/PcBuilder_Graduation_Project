@@ -175,6 +175,7 @@ export default function CatalogPage() {
                 Mostrando {offers.length} {offers.length === 1 ? 'oferta' : 'ofertas'}
                 {query.hasNextPage ? ' (hay más)' : ''}
               </p>
+              <h2 className="sr-only">Ofertas</h2>
               <ul
                 className={`${view === 'list' ? 'space-y-space-sm' : gridClass} transition-opacity motion-reduce:transition-none ${
                   refreshing ? 'opacity-60' : ''

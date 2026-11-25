@@ -58,7 +58,7 @@ export default function SlotCard({ slot, offer, slotAnalysis, hint, onPick, onRe
             <span className="text-label-sm uppercase tracking-wider text-outline">
               {slot.number} · {slot.title}
             </span>
-            <span className="rounded bg-surface-variant px-2 py-0.5 text-[11px] text-outline">
+            <span className="rounded bg-surface-variant px-2 py-0.5 text-[11px] text-on-surface-variant">
               Ranura vacía
             </span>
           </div>

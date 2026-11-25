@@ -399,3 +399,34 @@ describe('Dashboard: enlace a las métricas', () => {
     expect(router.state.location.search).toBe('?rango=30d');
   });
 });
+
+describe('Métricas: accesibilidad (H-027, H-029)', () => {
+  it('la gráfica decorativa no contiene nada enfocable por teclado', async () => {
+    known();
+    await open();
+    await loaded();
+    const hidden = document.querySelectorAll('[aria-hidden="true"]');
+    for (const region of hidden) {
+      expect(
+        region.querySelectorAll('[tabindex]:not([tabindex="-1"]), a[href], button'),
+      ).toHaveLength(0);
+    }
+  });
+
+  it('"Mejor y peor día" es una lista de definición válida: dl > div > dt + dd', async () => {
+    known();
+    await open();
+    await loaded();
+    const term = (await screen.findByText('Mejor día')).closest('dt');
+    expect(term).not.toBeNull();
+    const group = term.parentElement;
+    expect(group.tagName).toBe('DIV');
+    expect(group.parentElement.tagName).toBe('DL');
+    // Dentro del grupo solo hay dt y dd, directamente
+    expect([...group.children].every((child) => ['DT', 'DD'].includes(child.tagName))).toBe(true);
+    expect(group.querySelectorAll('dd').length).toBeGreaterThanOrEqual(2);
+    expect(
+      screen.getByText('Día más flojo').closest('dt').parentElement.parentElement.tagName,
+    ).toBe('DL');
+  });
+});

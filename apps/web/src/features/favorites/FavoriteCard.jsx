@@ -80,7 +80,7 @@ export default function FavoriteCard({ item, inBuild, replaces, adding, onAdd })
               type="button"
               onClick={onAdd}
               disabled={!hasOffers || adding}
-              aria-label={`${replaces ? 'Cambiar en el armado por' : 'Agregar al armado'} ${item.displayName}`}
+              aria-label={`${replaces ? 'Reemplazar en el armado por' : 'Agregar al armado'} ${item.displayName}`}
               className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary-container px-3 text-label-md text-on-primary-container transition-colors hover:bg-primary-container/90 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Icon name={replaces ? 'swap_horiz' : 'add_circle'} className="text-[18px]" />

@@ -13,7 +13,7 @@ import Icon from '../../shared/ui/Icon.jsx';
 import SearchField from '../../shared/ui/SearchField.jsx';
 import CsvDialog from './CsvDialog.jsx';
 import { filterOffers, PAGE_SIZE, pageWindow, summarize } from './inventory.js';
-import { Delta, Kpi } from './kpi.jsx';
+import { Delta, Kpi, Money } from './kpi.jsx';
 import OfferRow, { COLUMNS } from './OfferRow.jsx';
 import {
   useAnalytics,
@@ -274,7 +274,7 @@ export default function InventoryPage() {
 
       <section
         aria-label="Resumen del inventario"
-        className="grid gap-space-md sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-space-md sm:grid-cols-2 2xl:grid-cols-4"
       >
         <Kpi
           label="Ofertas activas"
@@ -301,7 +301,7 @@ export default function InventoryPage() {
         <Kpi
           label="Precio promedio"
           icon="payments"
-          value={stats.averagePrice === null ? '—' : formatCOP(stats.averagePrice)}
+          value={stats.averagePrice === null ? '—' : <Money amount={stats.averagePrice} />}
           loading={offersQuery.isPending}
         >
           <p className="tnum text-body-sm text-on-surface-variant">
@@ -395,7 +395,7 @@ export default function InventoryPage() {
         >
           <div
             aria-hidden="true"
-            className={`hidden gap-space-md bg-surface-container-high px-space-lg py-space-sm text-[11px] font-semibold uppercase tracking-wider text-outline xl:grid ${COLUMNS}`}
+            className={`hidden gap-space-sm bg-surface-container-high px-space-lg py-space-sm text-[11px] font-semibold uppercase tracking-wider text-outline xl:grid ${COLUMNS}`}
           >
             <span>Componente / modelo</span>
             <span>Condición y garantía</span>

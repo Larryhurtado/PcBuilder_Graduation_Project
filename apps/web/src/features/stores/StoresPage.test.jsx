@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { demoUsers, signInMock } from '../../mocks/auth.js';
 import { publicStores } from '../../mocks/data.js';
 import { server } from '../../mocks/node.js';
+import { duplicateLandmarks, headingSkips } from '../../test/a11y.js';
 import { renderApp } from '../../test/utils.jsx';
 
 const list = () => within(screen.getByRole('region', { name: 'Tiendas' }));
@@ -291,5 +292,17 @@ describe('Directorio de tiendas', () => {
     expect(
       await screen.findByText('Aún no hay comercios verificados para mostrar.'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('Tiendas: accesibilidad (H-030, H-031)', () => {
+  it('los títulos no se saltan niveles y los buscadores tienen nombres distintos', async () => {
+    renderApp('/tiendas');
+    await screen.findAllByRole('article');
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Tiendas verificadas' }),
+    ).toBeInTheDocument();
+    expect(headingSkips(document.body)).toEqual([]);
+    expect(duplicateLandmarks(document.body, '[role="search"]')).toEqual([]);
   });
 });

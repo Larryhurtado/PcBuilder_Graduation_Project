@@ -283,7 +283,7 @@ describe('Ficha: enlaces a la tienda', () => {
     for (const offer of [cheap, dear]) {
       const name = within(list).getByRole('link', { name: offer.store.name });
       expect(name).toHaveAttribute('href', `/tiendas/${offer.store.id}`);
-      const more = within(list).getByRole('link', { name: `Ver el perfil de ${offer.store.name}` });
+      const more = within(list).getByRole('link', { name: `Ver tienda: ${offer.store.name}` });
       expect(more).toHaveAttribute('href', `/tiendas/${offer.store.id}`);
       expect(more).toHaveTextContent('Ver tienda');
     }

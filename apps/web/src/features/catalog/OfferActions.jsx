@@ -41,7 +41,7 @@ export function AddToBuildButton({ offer, inBuild, replaces, onAdd, className = 
     <button
       type="button"
       onClick={() => onAdd(offer)}
-      aria-label={`${replaces ? 'Cambiar en el armado por' : 'Agregar al armado'} ${name}`}
+      aria-label={`${replaces ? 'Reemplazar en el armado por' : 'Al ensamble:'} ${name}`}
       className={`flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-outline-variant bg-surface px-2.5 text-label-sm text-on-surface transition-colors hover:border-outline hover:bg-surface-variant motion-reduce:transition-none ${className}`}
     >
       <Icon name={replaces ? 'swap_horiz' : 'add_circle'} className="text-[18px]" />

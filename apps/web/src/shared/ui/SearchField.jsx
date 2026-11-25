@@ -40,6 +40,7 @@ export default function SearchField({ initial, onSearch, label, placeholder, cla
   return (
     <form
       role="search"
+      aria-label={label}
       onSubmit={(event) => {
         event.preventDefault();
         search(value.trim());
