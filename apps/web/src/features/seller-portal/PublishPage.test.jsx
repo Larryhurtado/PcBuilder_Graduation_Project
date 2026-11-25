@@ -164,6 +164,20 @@ describe('Publicar: paso 2, condiciones', () => {
     expect(reference.getByText(/1,7\s?% por debajo del promedio/)).toBeInTheDocument();
   });
 
+  it('un decimal escrito de más se rechaza y no se lee como otro precio (H-040)', async () => {
+    const { user } = await open();
+    await toConditions(user);
+    const price = screen.getByLabelText('Precio de venta al público (COP)');
+    for (const text of ['10.5', '1.50']) {
+      await user.clear(price);
+      await user.type(price, text);
+      expect(price).toHaveValue(text); // la máscara no borra el punto en silencio
+      await user.click(screen.getByRole('button', { name: 'Continuar a galería de fotos' }));
+      expect(await screen.findByText(/Escribe solo números enteros/)).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Fotografías reales del producto' })).toBeNull();
+    }
+  });
+
   it('sin 2 ofertas del producto no inventa referencia', async () => {
     server.use(
       http.get(route('/offers'), () => HttpResponse.json({ items: [], nextCursor: null })),

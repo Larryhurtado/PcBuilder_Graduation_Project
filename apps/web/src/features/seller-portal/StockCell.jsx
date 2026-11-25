@@ -143,7 +143,8 @@ export default function StockCell({ offer, canEdit, onSave }) {
     }
   };
 
-  const label = controlled ? `${saved} en existencias` : 'Sin control de existencias';
+  const shown = controlled ? saved.toLocaleString('es-CO') : '';
+  const label = controlled ? `${shown} en existencias` : 'Sin control de existencias';
 
   return (
     <div className="inline-flex">
@@ -157,7 +158,7 @@ export default function StockCell({ offer, canEdit, onSave }) {
         aria-label={
           // El nombre empieza por el texto que se ve ("5 en existencias"), para el control por voz
           controlled
-            ? `${saved} en existencias de ${name}. Cambiar`
+            ? `${shown} en existencias de ${name}. Cambiar`
             : `Sin control de existencias de ${name}. Controlar`
         }
         title={canEdit ? undefined : 'Disponible cuando tu negocio esté verificado'}
@@ -173,12 +174,11 @@ export default function StockCell({ offer, canEdit, onSave }) {
         createPortal(
           <>
             <div aria-hidden="true" className="fixed inset-0 z-[60] bg-black/40 lg:hidden" />
-            <form
+            <div
               ref={panel}
               id={panelId}
               role="dialog"
               aria-label={`Existencias de ${name}`}
-              onSubmit={submit}
               style={{
                 '--stock-left': `${place.left ?? 0}px`,
                 '--stock-top': place.top === undefined ? 'auto' : `${place.top}px`,
@@ -186,97 +186,99 @@ export default function StockCell({ offer, canEdit, onSave }) {
               }}
               className="fixed inset-x-0 bottom-0 z-[61] space-y-space-sm rounded-t-2xl border border-outline-variant bg-surface-container-high p-space-md shadow-[0_8px_24px_rgba(0,0,0,0.45)] lg:inset-x-auto lg:bottom-[var(--stock-bottom)] lg:left-[var(--stock-left)] lg:top-[var(--stock-top)] lg:w-72 lg:rounded-2xl"
             >
-              <div className="space-y-0.5">
-                <p className="truncate text-label-md text-on-surface" title={name}>
-                  {controlled ? 'Existencias' : 'Controlar existencias'}
-                </p>
-                <p className="truncate text-body-sm text-outline" title={name}>
-                  {name}
-                </p>
-              </div>
+              <form onSubmit={submit} className="space-y-space-sm">
+                <div className="space-y-0.5">
+                  <p className="truncate text-label-md text-on-surface" title={name}>
+                    {controlled ? 'Existencias' : 'Controlar existencias'}
+                  </p>
+                  <p className="truncate text-body-sm text-outline" title={name}>
+                    {name}
+                  </p>
+                </div>
 
-              <div className="flex items-center gap-space-xs">
+                <div className="flex items-center gap-space-xs">
+                  {controlled && (
+                    <button
+                      type="button"
+                      onClick={() => step(-1)}
+                      disabled={saving || (next ?? 0) <= 0}
+                      aria-label="Restar 1"
+                      title="Vendí 1"
+                      className={stepButton}
+                    >
+                      <Icon name="remove" className="text-[20px]" />
+                    </button>
+                  )}
+                  <input
+                    autoFocus
+                    inputMode="numeric"
+                    value={text}
+                    onChange={(event) => {
+                      setText(event.target.value);
+                      setError(null);
+                    }}
+                    onKeyDown={onInputKeyDown}
+                    disabled={saving}
+                    aria-label={
+                      controlled
+                        ? `Nuevas existencias de ${name}`
+                        : `Existencias iniciales de ${name}`
+                    }
+                    aria-invalid={Boolean(error) || next === undefined}
+                    placeholder={controlled ? undefined : 'Unidades'}
+                    className="tnum h-12 min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface px-3 text-center text-headline-sm text-on-surface focus:border-primary-container focus:outline-none focus:ring-3 focus:ring-primary-container/25"
+                  />
+                  {controlled && (
+                    <button
+                      type="button"
+                      onClick={() => step(1)}
+                      disabled={saving || (next ?? 0) >= STOCK_MAX}
+                      aria-label="Sumar 1"
+                      title="Repuse 1"
+                      className={stepButton}
+                    >
+                      <Icon name="add" className="text-[20px]" />
+                    </button>
+                  )}
+                </div>
+
+                {error && (
+                  <p role="alert" className="text-body-sm text-incompatible">
+                    {error}
+                  </p>
+                )}
+
+                <div className="flex gap-space-xs">
+                  <button
+                    type="button"
+                    onClick={() => close()}
+                    disabled={saving}
+                    className="h-12 flex-1 rounded-xl border border-outline-variant text-label-md text-on-surface transition-colors hover:bg-surface-variant disabled:opacity-60"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    // Con un valor inválido queda activo: así Enter o el clic explican qué corregir
+                    disabled={(!canSave && next !== undefined) || saving}
+                    className="h-12 flex-1 rounded-xl bg-primary-container text-label-md text-on-primary-container transition-colors hover:bg-primary-container/90 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {saving ? 'Guardando…' : controlled ? 'Guardar' : 'Activar control'}
+                  </button>
+                </div>
+
                 {controlled && (
                   <button
                     type="button"
-                    onClick={() => step(-1)}
-                    disabled={saving || (next ?? 0) <= 0}
-                    aria-label="Restar 1"
-                    title="Vendí 1"
-                    className={stepButton}
+                    onClick={() => save(null)}
+                    disabled={saving}
+                    className="min-h-11 w-full text-body-sm text-primary hover:underline disabled:opacity-60"
                   >
-                    <Icon name="remove" className="text-[20px]" />
+                    Dejar de controlar existencias
                   </button>
                 )}
-                <input
-                  autoFocus
-                  inputMode="numeric"
-                  value={text}
-                  onChange={(event) => {
-                    setText(event.target.value);
-                    setError(null);
-                  }}
-                  onKeyDown={onInputKeyDown}
-                  disabled={saving}
-                  aria-label={
-                    controlled
-                      ? `Nuevas existencias de ${name}`
-                      : `Existencias iniciales de ${name}`
-                  }
-                  aria-invalid={Boolean(error) || next === undefined}
-                  placeholder={controlled ? undefined : 'Unidades'}
-                  className="tnum h-12 min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface px-3 text-center text-headline-sm text-on-surface focus:border-primary-container focus:outline-none focus:ring-3 focus:ring-primary-container/25"
-                />
-                {controlled && (
-                  <button
-                    type="button"
-                    onClick={() => step(1)}
-                    disabled={saving || (next ?? 0) >= STOCK_MAX}
-                    aria-label="Sumar 1"
-                    title="Repuse 1"
-                    className={stepButton}
-                  >
-                    <Icon name="add" className="text-[20px]" />
-                  </button>
-                )}
-              </div>
-
-              {error && (
-                <p role="alert" className="text-body-sm text-incompatible">
-                  {error}
-                </p>
-              )}
-
-              <div className="flex gap-space-xs">
-                <button
-                  type="button"
-                  onClick={() => close()}
-                  disabled={saving}
-                  className="h-12 flex-1 rounded-xl border border-outline-variant text-label-md text-on-surface transition-colors hover:bg-surface-variant disabled:opacity-60"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  // Con un valor inválido queda activo: así Enter o el clic explican qué corregir
-                  disabled={(!canSave && next !== undefined) || saving}
-                  className="h-12 flex-1 rounded-xl bg-primary-container text-label-md text-on-primary-container transition-colors hover:bg-primary-container/90 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {saving ? 'Guardando…' : controlled ? 'Guardar' : 'Activar control'}
-                </button>
-              </div>
-
-              {controlled && (
-                <button
-                  type="button"
-                  onClick={() => save(null)}
-                  disabled={saving}
-                  className="min-h-11 w-full text-body-sm text-primary hover:underline disabled:opacity-60"
-                >
-                  Dejar de controlar existencias
-                </button>
-              )}
-            </form>
+              </form>
+            </div>
           </>,
           document.body,
         )}

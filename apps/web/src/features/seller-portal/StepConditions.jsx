@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { formatCOP } from '../../shared/lib/format.js';
+import { maskWholeNumber } from '../../shared/lib/numbers.js';
 import { useComponentOffers } from '../product/queries.js';
 import { parsePrice } from './PriceCell.jsx';
 import {
@@ -77,10 +78,6 @@ export default function StepConditions({
   conditionLocked = false,
 }) {
   const style = (error) => `${inputClass} ${error ? badBorder : okBorder}`;
-  const formatPrice = (text) => {
-    const digits = text.replace(/\D/g, '');
-    return digits ? Number(digits).toLocaleString('es-CO') : '';
-  };
 
   return (
     <section aria-labelledby="paso-condiciones" className="space-y-space-lg">
@@ -105,7 +102,9 @@ export default function StepConditions({
             inputMode="numeric"
             autoComplete="off"
             value={draft.price}
-            onChange={(event) => onChange({ price: formatPrice(event.target.value) })}
+            onChange={(event) =>
+              onChange({ price: maskWholeNumber(event.target.value, draft.price) })
+            }
             className={`tnum ${style(errors.price)}`}
             {...invalid('pub-precio', errors.price)}
           />
