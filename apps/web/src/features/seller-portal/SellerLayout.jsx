@@ -218,7 +218,7 @@ export default function SellerLayout() {
             <NotificationsBell />
             <Link
               to="/cuenta"
-              aria-label={`Mi cuenta (${initials(user?.fullName)})`}
+              aria-label={`Mi cuenta, ${initials(user?.fullName)}`}
               title={user?.fullName}
               className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-label-md text-on-primary"
             >

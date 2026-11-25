@@ -21,8 +21,15 @@ describe('Contraste del tema (H-028, WCAG 1.4.3: 4,5:1 para texto normal)', () =
     const red = token('incompatible');
     // El fondo de un conflicto mezcla el rojo al 10 % con la superficie de las tarjetas
     const conflictBg = '#312328';
+    // El aviso legal de "Ser vendedor" (H-034) usa la misma mezcla sobre otra superficie
+    const legalNoticeBg = '#36262a';
     // Las superficies donde axe midió ese rojo como texto: la página, las tarjetas y los conflictos
-    for (const surface of [token('surface'), token('surface-container'), conflictBg]) {
+    for (const surface of [
+      token('surface'),
+      token('surface-container'),
+      conflictBg,
+      legalNoticeBg,
+    ]) {
       expect(contrast(red, surface), `${red} sobre ${surface}`).toBeGreaterThanOrEqual(4.5);
     }
   });

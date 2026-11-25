@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { ApiError, getErrorMessage } from '../../shared/api/client.js';
 import { PLATFORM_NAME } from '../../shared/config.js';
@@ -79,6 +79,15 @@ export default function BuilderPage() {
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
   const [confirmingReset, setConfirmingReset] = useState(false);
+  const resetTrigger = useRef(null);
+  const confirmReset = useRef(null);
+  // Al pedir la confirmación el foco pasa a "Sí, restablecer"; al cancelar vuelve al botón de origen
+  const wasConfirming = useRef(false);
+  useEffect(() => {
+    if (confirmingReset) confirmReset.current?.focus();
+    else if (wasConfirming.current) resetTrigger.current?.focus();
+    wasConfirming.current = confirmingReset;
+  }, [confirmingReset]);
   const [notice, setNotice] = useState('');
   // Aviso con el que llega quien abre un armado guardado (viene en el estado de la navegación)
   const location = useLocation();
@@ -203,8 +212,14 @@ export default function BuilderPage() {
             </div>
             {analysis.count > 0 &&
               (confirmingReset ? (
-                <div className="flex items-center gap-1">
+                <div
+                  className="flex items-center gap-1"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') setConfirmingReset(false);
+                  }}
+                >
                   <button
+                    ref={confirmReset}
                     type="button"
                     onClick={handleReset}
                     className="min-h-11 rounded-lg px-3 text-label-sm text-error transition-colors hover:bg-surface-container"
@@ -221,6 +236,7 @@ export default function BuilderPage() {
                 </div>
               ) : (
                 <button
+                  ref={resetTrigger}
                   type="button"
                   onClick={() => setConfirmingReset(true)}
                   className="flex min-h-11 items-center gap-1 text-label-sm text-primary transition-colors hover:text-on-primary-container"

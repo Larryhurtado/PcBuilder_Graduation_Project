@@ -43,7 +43,7 @@ describe('Atajo temporal al portal del vendedor', () => {
     );
     expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
     // La sesión es de verdad (token y rol de vendedor), no un salto sin autenticar
-    expect(screen.getByRole('link', { name: /^Mi cuenta \(VV\)$/ })).toHaveTextContent('VV');
+    expect(screen.getByRole('link', { name: /^Mi cuenta, VV$/ })).toHaveTextContent('VV');
   });
 
   it('si el inicio de sesión falla avisa y deja volver a intentar', async () => {

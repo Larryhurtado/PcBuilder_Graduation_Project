@@ -347,10 +347,7 @@ function SettingsForm({ store, verification }) {
                 </button>
               ))}
             </div>
-            <p
-              aria-label="Así se verá el mensaje"
-              className="rounded-xl bg-surface p-space-sm text-body-sm text-on-surface-variant"
-            >
+            <p className="rounded-xl bg-surface p-space-sm text-body-sm text-on-surface-variant">
               <span className="block text-label-sm uppercase tracking-wider text-outline">
                 Así se verá
               </span>

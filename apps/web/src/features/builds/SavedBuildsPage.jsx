@@ -165,9 +165,7 @@ export default function SavedBuildsPage() {
         className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface px-4 text-label-md text-on-surface-variant transition-colors hover:bg-surface-variant disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-surface aria-pressed:bg-primary-container aria-pressed:text-on-primary-container"
       >
         {label}
-        {(key === 'all' || allLoaded) && (
-          <span className="tnum text-label-sm opacity-80">{counts[key]}</span>
-        )}
+        {(key === 'all' || allLoaded) && <span className="tnum text-label-sm">{counts[key]}</span>}
       </button>
     );
   };

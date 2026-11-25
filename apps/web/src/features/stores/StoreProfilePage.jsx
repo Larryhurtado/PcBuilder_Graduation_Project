@@ -118,6 +118,7 @@ function HoursCard({ hours, openingHours }) {
       icon="schedule"
       label="Horario de atención"
       title={<span className={view.tone}>{view.text}</span>}
+      as="section"
       aria-label="Horario de atención"
     >
       {view.today && (

@@ -277,6 +277,20 @@ describe('Asistente de ensamblaje: Tu armado', () => {
     expect(screen.getByText('0 de 8 configuradas')).toBeInTheDocument();
   });
 
+  it('la confirmación de restablecer lleva el foco a "Sí, restablecer" y Escape lo devuelve (H-038)', async () => {
+    setParts({ cpu: findOffer('AMD Ryzen 5 7600', tecno) });
+    const user = userEvent.setup();
+    renderApp('/armador');
+
+    await user.click(screen.getByRole('button', { name: 'Restablecer todo' }));
+    expect(screen.getByRole('button', { name: 'Sí, restablecer' })).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Sí, restablecer' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Restablecer todo' })).toHaveFocus();
+    expect(useBuildStore.getState().parts.cpu).toBeDefined();
+  });
+
   it('con piezas elegidas ofrece la barra inferior para móvil con el total', () => {
     setParts({ cpu: findOffer('AMD Ryzen 5 7600', tecno) });
     renderApp('/armador');
