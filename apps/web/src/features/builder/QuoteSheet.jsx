@@ -126,7 +126,23 @@ export default function QuoteSheet({ parts, analysis, name }) {
         </tbody>
         <tfoot>
           <tr className="bg-gray-100 font-semibold text-gray-900">
-            <td className="p-2.5 text-right text-[11px] uppercase tracking-wider" colSpan={4}>
+            {/* El pie ocupa todas las columnas visibles: 2 en móvil, 3 desde sm y 4 desde md o al imprimir */}
+            <td
+              className="p-2.5 text-right text-[11px] uppercase tracking-wider sm:hidden print:hidden"
+              colSpan={2}
+            >
+              Total estimado de componentes:
+            </td>
+            <td
+              className="p-2.5 text-right text-[11px] uppercase tracking-wider hidden sm:table-cell md:hidden print:hidden"
+              colSpan={3}
+            >
+              Total estimado de componentes:
+            </td>
+            <td
+              className="p-2.5 text-right text-[11px] uppercase tracking-wider hidden md:table-cell print:table-cell"
+              colSpan={4}
+            >
               Total estimado de componentes:
             </td>
             <td className="tnum whitespace-nowrap p-2.5 text-right text-sm">{formatCOP(total)}</td>
