@@ -127,7 +127,7 @@ describe('Catálogo: búsqueda y orden', () => {
   it('la búsqueda de la barra superior lleva al catálogo con los resultados', async () => {
     const user = userEvent.setup();
     const { router } = renderApp('/');
-    await user.type(screen.getByRole('searchbox', { name: /buscar componentes/i }), 'rtx{Enter}');
+    await user.type(screen.getByRole('combobox', { name: /buscar componentes/i }), 'rtx{Enter}');
     expect(router.state.location.pathname).toBe('/catalogo');
     await waitFor(() => expect(names().every((name) => /RTX/.test(name))).toBe(true));
     expect(names()).toHaveLength(2);

@@ -35,7 +35,7 @@ describe('Navbar', () => {
   it('el buscador lleva al catálogo con la consulta', async () => {
     const { router } = renderApp('/');
     const user = userEvent.setup();
-    await user.type(screen.getByRole('searchbox', { name: /buscar/i }), 'ryzen 7{Enter}');
+    await user.type(screen.getByRole('combobox', { name: /buscar/i }), 'ryzen 7{Enter}');
     expect(router.state.location.pathname).toBe('/catalogo');
     expect(router.state.location.search).toBe('?q=ryzen+7');
   });
@@ -43,7 +43,7 @@ describe('Navbar', () => {
   it('no busca con el campo vacío', async () => {
     const { router } = renderApp('/');
     const user = userEvent.setup();
-    await user.type(screen.getByRole('searchbox', { name: /buscar/i }), '   {Enter}');
+    await user.type(screen.getByRole('combobox', { name: /buscar/i }), '   {Enter}');
     expect(router.state.location.pathname).toBe('/');
   });
 
@@ -51,7 +51,7 @@ describe('Navbar', () => {
     renderApp('/');
     const user = userEvent.setup();
     await user.keyboard('/');
-    expect(screen.getByRole('searchbox', { name: /buscar/i })).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: /buscar/i })).toHaveFocus();
   });
 
   it('en móvil el menú se abre, navega y se cierra', async () => {

@@ -2,7 +2,7 @@
 // con sus mismos filtros. Un dato desconocido (null) NO oculta la pieza: se mostrará como
 // "no verificable". Es una función pura para poder usarla en el navegador, en las pruebas y en
 // una API simulada local.
-import { offers } from './data.js';
+import { components, offers } from './data.js';
 
 /** Normaliza para comparar: "LGA 1700" y "lga1700" son el mismo socket. */
 const norm = (value) =>
@@ -215,4 +215,39 @@ export function searchOffers(params = new URLSearchParams()) {
 /** GET /offers/featured: las más recientes, sin especificaciones (igual que la API). */
 export function featuredOffers(limit = 8) {
   return { items: searchOffers(new URLSearchParams({ limit: String(limit) })).items };
+}
+
+/**
+ * GET /catalog/search: buscador global (sugerencias de la barra superior). Piezas cuyo nombre,
+ * modelo o marca contiene el texto, con su precio más bajo publicado; primero las que tienen ofertas.
+ * @param {URLSearchParams} params parámetros de consulta (q y limit)
+ * @returns {{ items: object[] }}
+ */
+export function searchComponents(params = new URLSearchParams()) {
+  const q = params.get('q')?.trim().toLowerCase() ?? '';
+  const limit = Math.min(Math.max(number(params, 'limit') ?? 8, 1), 20);
+  const items = components
+    .filter((component) =>
+      `${component.displayName} ${component.model} ${component.brand}`.toLowerCase().includes(q),
+    )
+    .map((component) => {
+      const prices = offers
+        .filter((offer) => offer.component.id === component.id)
+        .map((offer) => offer.priceCop);
+      return {
+        id: component.id,
+        category: component.category,
+        brand: component.brand,
+        model: component.model,
+        displayName: component.displayName,
+        minPriceCop: prices.length > 0 ? Math.min(...prices) : null,
+        offersCount: prices.length,
+      };
+    })
+    .sort(
+      (a, b) =>
+        Number(b.offersCount > 0) - Number(a.offersCount > 0) ||
+        a.displayName.localeCompare(b.displayName),
+    );
+  return { items: items.slice(0, limit) };
 }

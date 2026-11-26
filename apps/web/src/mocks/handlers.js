@@ -4,7 +4,7 @@
 // Cuando un endpoint real esté listo, se borra su handler de aquí (o se apaga VITE_USE_MOCKS):
 // las pantallas no cambian, porque llaman a la API siempre por /api/v1.
 import { http, HttpResponse } from 'msw';
-import { featuredOffers, searchOffers } from './catalog.js';
+import { featuredOffers, searchComponents, searchOffers } from './catalog.js';
 import { authHandlers } from './auth.js';
 import { buildsHandlers } from './builds.js';
 import { components, offers, publicStores } from './data.js';
@@ -31,6 +31,10 @@ export const handlers = [
   }),
   http.get(api('/offers'), ({ request }) =>
     HttpResponse.json(searchOffers(new URL(request.url).searchParams)),
+  ),
+  // Buscador global: sugerencias de piezas mientras se escribe
+  http.get(api('/catalog/search'), ({ request }) =>
+    HttpResponse.json(searchComponents(new URL(request.url).searchParams)),
   ),
 
   // Detalle de una oferta con todas sus fotos y su descripción (GET /offers/{id}). Una oferta
