@@ -45,7 +45,7 @@ Se definen en un único archivo `.env` en la raíz del repositorio, que **se cre
 | `SUPPORT_WHATSAPP_E164`                                                | (ninguno)                              | Número de soporte por WhatsApp de la plataforma (`+573XXXXXXXXX`); lo entrega `GET /support`.                                                      |
 | `STORAGE_DIR`                                                          | `storage/` en la raíz                  | Carpeta donde la API guarda las fotos que suben los vendedores (ignorada por git).                                                                 |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | (ninguno)                              | Si están las tres, las fotos se guardan en Cloudinary en vez del disco. Ver "Servicios externos".                                                  |
-| `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME`                   | (ninguno), (ninguno), `PcBuilder`      | Con la clave y el remitente verificado en Brevo, los correos se envían de verdad. Ver "Servicios externos".                                        |
+| `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME`                                    | `SMTP_USER`, `PcBuilder`               | Remitente de los correos y nombre que se muestra.                                                                                                  |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`                     | (ninguno), `465`, (ninguno), (ninguno) | Correo por SMTP (Gmail con contraseña de aplicación u otro servidor). Ver "Servicios externos".                                                    |
 | `NODE_ENV`                                                             | `development`                          | Entorno de ejecución.                                                                                                                              |
 | `VITE_USE_MOCKS`                                                       | `false`                                | `true` hace que el navegador use los datos simulados (MSW) en vez de la API.                                                                       |
@@ -87,19 +87,9 @@ SMTP_PASS=la contraseña de aplicación de 16 letras
 MAIL_FROM_NAME=PcBuilder
 ```
 
-El remitente es `SMTP_USER` salvo que definas `MAIL_FROM_EMAIL`. Gmail permite unos 500 correos al día en cuentas personales. Sirve cualquier otro servidor SMTP (Mailjet, SMTP2GO…) con su host, puerto (465 TLS directo; 587 STARTTLS), usuario y clave. Si están `SMTP_HOST` y `BREVO_API_KEY`, gana SMTP.
+El remitente es `SMTP_USER` salvo que definas `MAIL_FROM_EMAIL`. Gmail permite unos 500 correos al día en cuentas personales. Sirve cualquier otro servidor SMTP (Mailjet, SMTP2GO…) con su host, puerto (465 TLS directo; 587 STARTTLS), usuario y clave. Los correos enviados desde una cuenta gratuita pueden caer en spam; con un dominio propio es más fiable.
 
-**Correo con [Brevo](https://www.brevo.com) (alternativa).** El plan gratuito permite 300 correos al día y no pide dominio propio. Crea la cuenta, genera una clave en _SMTP y API → Claves de API_, agrega tu correo en _Remitentes_ y confírmalo con el mensaje que te llega:
-
-```
-BREVO_API_KEY=xkeysib-...
-MAIL_FROM_EMAIL=el_correo_que_verificaste@ejemplo.com
-MAIL_FROM_NAME=PcBuilder
-```
-
-Con un remitente de Gmail u otro correo gratuito, parte de los mensajes pueden caer en spam; con un dominio propio es más fiable.
-
-Después de guardar el `.env`, comprueba que todo responde (sube y borra una imagen de prueba y valida la clave y el remitente, sin imprimir secretos):
+Después de guardar el `.env`, comprueba que todo responde (sube y borra una imagen de prueba y comprueba la conexión y las credenciales del correo, sin imprimir secretos):
 
 ```bash
 npm run check:services
@@ -132,7 +122,23 @@ Orden obligatorio en cada despliegue (y después de cada `git pull` que traiga c
 2. **`npm run db:migrate`**, antes de levantar la API. Si se omite, las consultas que usan columnas o vistas nuevas fallan con 500 (pasó con la migración 013 en `/offers`).
 3. Levantar la API con `NODE_ENV=production` (`npm run start -w @hw/api`).
 
-Variables de producción: `DATABASE_URL`, `JWT_SECRET` (obligatorio), `ANALYTICS_SECRET`, `CORS_ORIGIN`, `WEB_URL`, `SUPPORT_WHATSAPP_E164`, `TRUST_PROXY`, las tres de Cloudinary y las de correo (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`; sin ellas los correos solo se imprimen en la consola de la API).
+**Variables de producción** (en el `.env` del servidor o en el panel del proveedor):
+
+| Variable                                                               | Valor en producción                                                                           |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                                             | `production`                                                                                  |
+| `DATABASE_URL`                                                         | La base de producción.                                                                        |
+| `JWT_SECRET`                                                           | **Obligatoria.** Al menos 32 caracteres aleatorios, distinta de la de desarrollo.             |
+| `WEB_URL`                                                              | **Obligatoria.** Dirección pública del sitio, p. ej. `https://mi-sitio.example`.              |
+| `CORS_ORIGIN`                                                          | La misma dirección pública del sitio.                                                         |
+| `SUPPORT_WHATSAPP_E164`                                                | Número oficial de soporte (`+573XXXXXXXXX`). Sin él el botón "Contactar" queda deshabilitado. |
+| `TRUST_PROXY`                                                          | `1` si hay un proxy delante (ver abajo).                                                      |
+| `ANALYTICS_SECRET`                                                     | Recomendada: al menos 16 caracteres aleatorios.                                               |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`                     | Correo. Sin ellas los mensajes solo se imprimen en la consola de la API.                      |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Fotos. Sin ellas se guardan en el disco del servidor.                                         |
+| `VITE_USE_MOCKS`                                                       | `false` (o sin definir) al construir la web.                                                  |
+
+Después de configurarlas, `npm run check:services -- --send tu@correo.com` comprueba las fotos y el correo.
 
 **Servidor web y API.** El frontend llama siempre a rutas relativas (`/api/v1/...` y `/storage/...`), así que el servidor web debe reenviarlas a la API, como hace el proxy de Vite. Ejemplo con Nginx:
 
@@ -146,7 +152,7 @@ location /         { try_files $uri /index.html; }
 - Con un proxy delante define **`TRUST_PROXY=1`** (el número de proxies). Sin esto todas las personas comparten una IP y se bloquean entre sí en los límites de intentos; sin proxy déjalo sin definir, o cualquiera podría falsificar su IP.
 - `WEB_URL` (obligatorio en producción) es la dirección pública del sitio: va en el enlace `{WEB_URL}/restablecer?token=…` del correo.
 - El sitio debe servirse con **HTTPS**: en producción la cookie `refresh_token` es `Secure`, `HttpOnly` y `SameSite=Lax`. Eso funciona si web y API comparten sitio (el proxy de arriba). Si quedan en dominios distintos habría que cambiar la cookie a `SameSite=None`, ajustar `CORS_ORIGIN` y enviar las peticiones con credenciales: hoy **no** está preparado para ese caso.
-- El frontend se construye con `VITE_USE_MOCKS=false` (`npm run build -w @hw/web`).
+- El frontend se construye con `npm run build -w @hw/web` y queda en `apps/web/dist`. Los datos simulados **solo** se activan con `VITE_USE_MOCKS=true`: comprueba que no esté definida así en el equipo que construye.
 - La API es **una sola instancia**: los límites de intentos viven en memoria.
 
 Los comandos `db:reset` y `dev:*` son solo de desarrollo: `db:reset` y `dev:approve-store` se niegan a correr con `NODE_ENV=production` y no existe ninguna ruta HTTP que apruebe comercios.
@@ -169,6 +175,7 @@ docs/                  Planes, contexto y diseño
 - [`docs/plan-de-desarrollo.md`](docs/plan-de-desarrollo.md): fases, reparto y decisiones.
 - [`docs/plan-semana-1.md`](docs/plan-semana-1.md): plan de la primera semana y estrategia de pruebas.
 - [`docs/contexto-frontend.md`](docs/contexto-frontend.md): contexto y contrato con el backend para el frontend.
+- [`docs/pruebas-backend.md`](docs/pruebas-backend.md): pruebas del backend, hallazgos y límites.
 
 ## Atribución de datos
 

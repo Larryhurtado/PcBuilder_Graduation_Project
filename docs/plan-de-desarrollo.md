@@ -431,7 +431,7 @@ Para esta entrega importan el 1 (instalar Node) y el 4 (borrador de armados, que
 | # | Pregunta | Por qué importa | Necesaria antes de |
 |---|---|---|---|
 | 1 | Resuelto: no se usa Docker. Falta instalar Node.js 22 LTS (Erick y Larry). | Entorno local | Fase 0 |
-| 2 | Proveedor de almacenamiento S3 (Cloudflare R2, AWS S3, Supabase Storage…) y de correo (Resend, Brevo, SMTP…). | Puertos de almacenamiento y correo | Fase 3 |
+| 2 | Proveedor de almacenamiento S3 (Cloudflare R2, AWS S3, Supabase Storage…) y de correo. **Decidido:** fotos en Cloudinary y correo por SMTP (Gmail con contraseña de aplicación). | Puertos de almacenamiento y correo | Fase 3 |
 | 3 | ¿Compran un dominio propio? Sin él, la cookie de refresco entre `vercel.app` y `railway.app` no funciona (R-08). | Sesión en producción | Staging |
 | 4 | Un armado con incompatibilidades "se puede guardar como borrador", pero la API responde 422. Propuesta: `POST /builds` acepta `draft: true` y guarda con aviso. | Contrato de builds | Fase 2 |
 | 5 | Suspensión: ¿la persona conserva su cuenta de cliente? (el Diseño lo deja "por confirmar"). Propuesta: sí, solo pierde el Dashboard B2B. | Manejador del evento | Fase 3 |

@@ -24,6 +24,7 @@ export async function createWorld(prefix) {
     rateLimits: { auth: HIGH, forgot: HIGH, login: { ipLimit: 100000, emailLimit: 100000 } },
   });
   const api = (path) => `/api/v1${path}`;
+  const ids = [];
 
   async function register(label) {
     const email = `${prefix}-${label}-${stamp}@demo.test`;
@@ -31,6 +32,7 @@ export async function createWorld(prefix) {
       .post(api('/auth/register'))
       .send({ email, password: PASSWORD, fullName: `Prueba ${label}`, acceptTerms: true });
     if (res.status !== 201) throw new Error(`registro ${label}: ${res.status}`);
+    ids.push(res.body.user.id);
     return {
       email,
       id: res.body.user.id,
@@ -68,6 +70,8 @@ export async function createWorld(prefix) {
     await db.query(`DELETE FROM verification.requests WHERE store_id IN ${stores}`);
     await db.query(`DELETE FROM stores.stores WHERE owner_user_id IN ${owners}`);
     await db.query(`DELETE FROM identity.users WHERE email LIKE '${prefix}-%@demo.test'`);
+    // Las cuentas que una prueba elimina quedan anonimizadas (cambia el correo): se borran por id
+    await db.query('DELETE FROM identity.users WHERE id = ANY($1::uuid[])', [ids]);
     await pool.end();
   }
 
