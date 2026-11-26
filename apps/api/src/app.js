@@ -33,6 +33,8 @@ export function createApp({
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  // Detrás de un proxy, la IP real llega en X-Forwarded-For
+  if (config.TRUST_PROXY) app.set('trust proxy', config.TRUST_PROXY);
 
   app.use(requestId);
   if (logger) app.use(pinoHttp({ logger, genReqId: (req) => req.id }));

@@ -43,7 +43,7 @@ export function createIdentityModule({
     webUrl,
     onEmailError,
   });
-  const middleware = createAuthMiddleware(service.authenticate);
+  const middleware = createAuthMiddleware(service.authenticate, service.checkAccount);
   return {
     router: createIdentityRouter({
       service,

@@ -26,7 +26,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:e2e": "npm run test:e2e -w @hw/web"
+    "test:e2e": "npm run test:e2e -w @hw/web",
+    "test:perf": "node tools/perf.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

@@ -45,8 +45,9 @@ describe('createSessionHasher', () => {
 
   it('el hash no contiene la IP ni el agente de usuario', () => {
     const hash = createSessionHasher({ secret: SECRET })('203.0.113.7', 'Mozilla/5.0');
-    expect(hash).not.toContain('203');
-    expect(hash).not.toContain('Mozilla');
+    // solo hexadecimal: no puede llevar el texto de la IP (con puntos) ni el del agente
+    expect(hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(hash).not.toContain('203.0.113.7');
   });
 
   it('funciona sin IP ni agente (valores ausentes)', () => {

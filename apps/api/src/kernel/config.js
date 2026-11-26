@@ -18,6 +18,9 @@ const schema = z
     JWT_SECRET: z.string().min(32).optional(),
     // Dirección del frontend, para los enlaces de los correos. Por defecto, el primer CORS_ORIGIN.
     WEB_URL: z.string().url().optional(),
+    // Cuántos proxies hay delante de la API (Nginx, el del proveedor…). Sin esto, detrás de un proxy
+    // todas las personas comparten la IP del proxy y se bloquean entre sí en los límites de intentos.
+    TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
     // Número de soporte por WhatsApp de la plataforma (E.164, p. ej. +573001234567).
     SUPPORT_WHATSAPP_E164: z
       .string()
@@ -44,6 +47,11 @@ const schema = z
   .refine((env) => env.NODE_ENV !== 'production' || env.JWT_SECRET, {
     path: ['JWT_SECRET'],
     message: 'JWT_SECRET es obligatorio en producción',
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.WEB_URL, {
+    path: ['WEB_URL'],
+    message:
+      'WEB_URL es obligatorio en producción: es la dirección pública del sitio que va en los correos',
   })
   .refine(
     (env) => {
