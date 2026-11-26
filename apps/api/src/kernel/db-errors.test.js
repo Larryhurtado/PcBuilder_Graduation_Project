@@ -33,7 +33,7 @@ describe('translateDbError', () => {
     expect(error.status).toBe(404);
   });
 
-  it.each(['23503', '23502', '23514', '22P02', '22003', '22001'])(
+  it.each(['23503', '23502', '23514', '22P02', '22003', '22001', '22021', '22P05'])(
     'el código %s pasa a VALIDATION_ERROR',
     (code) => {
       expect(translateDbError(pgError(code)).code).toBe('VALIDATION_ERROR');

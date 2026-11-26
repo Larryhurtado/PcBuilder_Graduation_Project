@@ -27,8 +27,9 @@ export function translateDbError(error) {
     return new AppError('COMPONENT_NOT_FOUND');
   }
   // 23503 clave foránea, 23502 NOT NULL, 23514 CHECK, 22P02 formato inválido,
-  // 22003 número fuera de rango, 22001 texto demasiado largo
-  if (['23503', '23502', '23514', '22P02', '22003', '22001'].includes(code)) {
+  // 22003 número fuera de rango, 22001 texto demasiado largo,
+  // 22021 y 22P05 caracteres que la base no admite (p. ej. el carácter nulo)
+  if (['23503', '23502', '23514', '22P02', '22003', '22001', '22021', '22P05'].includes(code)) {
     return new AppError('VALIDATION_ERROR', { details: { constraint: constraint ?? null } });
   }
   return error;

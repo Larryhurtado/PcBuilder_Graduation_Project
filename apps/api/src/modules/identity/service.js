@@ -218,6 +218,12 @@ export function createIdentityService({
       };
     },
 
+    /** La cuenta del token debe seguir existiendo y activa. */
+    async checkAccount(userId) {
+      const user = await repository.findUserById(userId);
+      if (!user || user.status !== 'active') throw new AppError('UNAUTHENTICATED');
+    },
+
     /** Valida un token de acceso y devuelve quién es. Lo usa el resto de módulos vía la fachada. */
     authenticate(accessToken) {
       return signer.verify(accessToken);

@@ -11,7 +11,13 @@ const LIST_COLUMNS = `
   po.published_at::text AS published_at_raw,
   po.component_id, po.category, po.brand, po.model, po.display_name,
   po.store_id, po.store_name, po.city, po.department, po.commercial_center,
-  po.whatsapp_e164, po.whatsapp_template, po.cover_image_key, po.images_count, po.logo_key`;
+  po.whatsapp_e164, po.whatsapp_template, po.logo_key`;
+
+/**
+ * Columnas de las fotos: la vista las calcula con una subconsulta por oferta. Por eso el listado
+ * las pide solo para las filas de la página (después de ordenar y cortar), no para todo el catálogo.
+ */
+const MEDIA_COLUMNS = 'cover_image_key, images_count';
 
 const ORDER_BY = {
   price_asc: 'po.price_cop ASC, po.offer_id ASC',
@@ -232,12 +238,24 @@ export function buildSearchQuery({ filters = {}, sort, limit, cursor = null, pre
   }
 
   const limitMark = where.param(limit);
-  const text = `SELECT ${LIST_COLUMNS}${cityFirst ? `,\n  ${inCity} AS in_preferred_city` : ''}
+  const order = cityFirst ? `${inCity} DESC, ${ORDER_BY.newest}` : ORDER_BY[sort];
+  // El orden se repite afuera sobre las columnas de la página ya cortada
+  const pageOrder = (
+    cityFirst ? `in_preferred_city DESC, ${ORDER_BY.newest}` : ORDER_BY[sort]
+  ).replaceAll('po.', 'page.');
+  const text = `SELECT page.*, media.*
+  FROM (
+SELECT ${LIST_COLUMNS}${cityFirst ? `,\n  ${inCity} AS in_preferred_city` : ''}
   FROM readmodel.public_offers po
   JOIN readmodel.component_filter_attrs a ON a.component_id = po.component_id
   ${where.toSql()}
- ORDER BY ${cityFirst ? `${inCity} DESC, ${ORDER_BY.newest}` : ORDER_BY[sort]}
- LIMIT ${limitMark}`;
+ ORDER BY ${order}
+ LIMIT ${limitMark}
+  ) page
+ CROSS JOIN LATERAL (
+   SELECT ${MEDIA_COLUMNS} FROM readmodel.public_offers m WHERE m.offer_id = page.offer_id
+ ) media
+ ORDER BY ${pageOrder}`;
   return { text, params: where.params };
 }
 
@@ -254,7 +272,8 @@ export function createOffersRepository(db) {
     /** Una oferta pública con los datos del detalle (descripción y ubicación del local). */
     async findPublicById(id) {
       const { rows } = await db.query(
-        `SELECT ${LIST_COLUMNS}, po.description, po.address, po.latitude, po.longitude
+        `SELECT ${LIST_COLUMNS}, po.cover_image_key, po.images_count, po.description,
+                po.address, po.latitude, po.longitude
            FROM readmodel.public_offers po
           WHERE po.offer_id = $1::uuid`,
         [id],

@@ -18,14 +18,15 @@ npm install
 npm test                 # pruebas de todos los espacios de trabajo
 ```
 
-| Comando                 | Qué hace                                                                           |
-| ----------------------- | ---------------------------------------------------------------------------------- |
-| `npm run dev:api`       | Arranca la API en `http://localhost:3000` (`/health` y `/ready` para comprobarla). |
-| `npm run dev:web`       | Arranca el frontend en `http://localhost:5173` (reenvía `/api` a la API).          |
-| `npm test`              | Ejecuta las pruebas unitarias de la API, la web y los paquetes.                    |
-| `npm run test:coverage` | Igual que `npm test`, con informe de cobertura.                                    |
-| `npm run lint`          | Revisa el código con ESLint.                                                       |
-| `npm run format`        | Formatea el código con Prettier.                                                   |
+| Comando                 | Qué hace                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `npm run dev:api`       | Arranca la API en `http://localhost:3000` (`/health` y `/ready` para comprobarla).                 |
+| `npm run dev:web`       | Arranca el frontend en `http://localhost:5173` (reenvía `/api` a la API).                          |
+| `npm test`              | Ejecuta las pruebas unitarias de la API, la web y los paquetes.                                    |
+| `npm run test:coverage` | Igual que `npm test`, con informe de cobertura.                                                    |
+| `npm run test:perf`     | Carga datos de relleno en una base `…_perf` desechable y mide los listados (ver `tools/perf.mjs`). |
+| `npm run lint`          | Revisa el código con ESLint.                                                                       |
+| `npm run format`        | Formatea el código con Prettier.                                                                   |
 
 ## Variables de entorno
 
@@ -40,6 +41,7 @@ Se definen en un único archivo `.env` en la raíz del repositorio, que **se cre
 | `JWT_SECRET`                                                           | (aleatorio por arranque)               | Secreto (mínimo 32 caracteres) para firmar los tokens de acceso. Sin él las sesiones se pierden al reiniciar la API; en producción es obligatorio. |
 | `ANALYTICS_SECRET`                                                     | (aleatorio por arranque)               | Secreto (mínimo 16 caracteres) con el que se calcula el hash anónimo de sesión de los eventos.                                                     |
 | `WEB_URL`                                                              | primer `CORS_ORIGIN`                   | Dirección del frontend para los enlaces de los correos (recuperar contraseña). En desarrollo el correo se imprime en la consola de la API.         |
+| `TRUST_PROXY`                                                          | `0`                                    | Número de proxies delante de la API en producción. Ver "Despliegue".                                                                               |
 | `SUPPORT_WHATSAPP_E164`                                                | (ninguno)                              | Número de soporte por WhatsApp de la plataforma (`+573XXXXXXXXX`); lo entrega `GET /support`.                                                      |
 | `STORAGE_DIR`                                                          | `storage/` en la raíz                  | Carpeta donde la API guarda las fotos que suben los vendedores (ignorada por git).                                                                 |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | (ninguno)                              | Si están las tres, las fotos se guardan en Cloudinary en vez del disco. Ver "Servicios externos".                                                  |
@@ -128,11 +130,26 @@ Orden obligatorio en cada despliegue (y después de cada `git pull` que traiga c
 
 1. `npm install`
 2. **`npm run db:migrate`**, antes de levantar la API. Si se omite, las consultas que usan columnas o vistas nuevas fallan con 500 (pasó con la migración 013 en `/offers`).
-3. Levantar la API con `NODE_ENV=production`.
+3. Levantar la API con `NODE_ENV=production` (`npm run start -w @hw/api`).
 
-Variables de producción: `DATABASE_URL`, `JWT_SECRET` (obligatorio), `ANALYTICS_SECRET`, `CORS_ORIGIN`, `WEB_URL`, `SUPPORT_WHATSAPP_E164`, las tres de Cloudinary y `BREVO_API_KEY` + `MAIL_FROM_EMAIL` (sin clave de Brevo los correos solo se imprimen en la consola de la API).
+Variables de producción: `DATABASE_URL`, `JWT_SECRET` (obligatorio), `ANALYTICS_SECRET`, `CORS_ORIGIN`, `WEB_URL`, `SUPPORT_WHATSAPP_E164`, `TRUST_PROXY`, las tres de Cloudinary y las de correo (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`; sin ellas los correos solo se imprimen en la consola de la API).
 
-Los comandos `db:reset` y `dev:*` son solo de desarrollo: `dev:approve-store` se niega a correr con `NODE_ENV=production` y no existe ninguna ruta HTTP que apruebe comercios.
+**Servidor web y API.** El frontend llama siempre a rutas relativas (`/api/v1/...` y `/storage/...`), así que el servidor web debe reenviarlas a la API, como hace el proxy de Vite. Ejemplo con Nginx:
+
+```nginx
+root /ruta/a/apps/web/dist;
+location /api/     { proxy_pass http://127.0.0.1:3000; proxy_set_header Host $host; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; client_max_body_size 6m; }
+location /storage/ { proxy_pass http://127.0.0.1:3000; }
+location /         { try_files $uri /index.html; }
+```
+
+- Con un proxy delante define **`TRUST_PROXY=1`** (el número de proxies). Sin esto todas las personas comparten una IP y se bloquean entre sí en los límites de intentos; sin proxy déjalo sin definir, o cualquiera podría falsificar su IP.
+- `WEB_URL` (obligatorio en producción) es la dirección pública del sitio: va en el enlace `{WEB_URL}/restablecer?token=…` del correo.
+- El sitio debe servirse con **HTTPS**: en producción la cookie `refresh_token` es `Secure`, `HttpOnly` y `SameSite=Lax`. Eso funciona si web y API comparten sitio (el proxy de arriba). Si quedan en dominios distintos habría que cambiar la cookie a `SameSite=None`, ajustar `CORS_ORIGIN` y enviar las peticiones con credenciales: hoy **no** está preparado para ese caso.
+- El frontend se construye con `VITE_USE_MOCKS=false` (`npm run build -w @hw/web`).
+- La API es **una sola instancia**: los límites de intentos viven en memoria.
+
+Los comandos `db:reset` y `dev:*` son solo de desarrollo: `db:reset` y `dev:approve-store` se niegan a correr con `NODE_ENV=production` y no existe ninguna ruta HTTP que apruebe comercios.
 
 ## Estructura
 

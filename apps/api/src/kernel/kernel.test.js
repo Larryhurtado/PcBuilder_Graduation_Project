@@ -28,9 +28,12 @@ describe('loadConfig', () => {
 
   it('en producción JWT_SECRET es obligatorio', () => {
     expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/JWT_SECRET/);
-    expect(loadConfig({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(32) }).NODE_ENV).toBe(
-      'production',
-    );
+    const production = {
+      NODE_ENV: 'production',
+      JWT_SECRET: 'x'.repeat(32),
+      WEB_URL: 'https://pcbuilder.co',
+    };
+    expect(loadConfig(production).NODE_ENV).toBe('production');
   });
 
   it('WEB_URL, si se define, debe ser una URL', () => {

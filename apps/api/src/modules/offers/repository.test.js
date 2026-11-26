@@ -9,7 +9,7 @@ describe('buildSearchQuery: filtros generales', () => {
     const { text, params } = build({});
     expect(text).toContain('FROM readmodel.public_offers po');
     expect(text).toContain('ORDER BY po.published_at DESC, po.offer_id DESC');
-    expect(text).not.toContain('WHERE');
+    expect(text).not.toContain('WHERE po.');
     expect(params).toEqual([21]);
   });
 
@@ -43,6 +43,16 @@ describe('buildSearchQuery: filtros generales', () => {
     expect(build({ sort: 'price_desc' }).text).toContain(
       'ORDER BY po.price_cop DESC, po.offer_id DESC',
     );
+  });
+});
+
+describe('buildSearchQuery: rendimiento', () => {
+  it('las fotos se calculan solo para las filas de la página, después de ordenar y cortar', () => {
+    const { text } = build({ sort: 'price_asc' });
+    const page = text.slice(0, text.indexOf(') page'));
+    expect(page).not.toContain('images_count');
+    expect(page).not.toContain('cover_image_key');
+    expect(text.trim().endsWith('ORDER BY page.price_cop ASC, page.offer_id ASC')).toBe(true);
   });
 });
 
