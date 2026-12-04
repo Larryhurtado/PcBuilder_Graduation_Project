@@ -211,6 +211,27 @@ describe('Catálogo: filtros', () => {
     ).toBeInTheDocument();
   });
 
+  it('al pasar del mínimo al máximo no pierde el foco ni lo escrito (H-005)', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp('/catalogo');
+    await loaded();
+
+    const field = (name) =>
+      screen.getByRole('textbox', { name: `Precio ${name} en pesos colombianos` });
+    await user.type(field('mínimo'), '100000');
+    await user.tab(); // pasa al máximo sin salir del rango
+    await user.keyboard('900');
+    await new Promise((resolve) => setTimeout(resolve, 300)); // una pausa corta a mitad de escribir
+    expect(field('máximo')).toHaveFocus();
+    await user.keyboard('000');
+    expect(field('máximo')).toHaveFocus();
+    expect(field('máximo')).toHaveValue('900.000');
+
+    await user.tab(); // sale del rango: se aplican los dos
+    await waitFor(() => expect(search(router).get('maxPrice')).toBe('900000'));
+    expect(search(router).get('minPrice')).toBe('100000');
+  });
+
   it('rechaza un rango de precio invertido sin llamar a la API', async () => {
     const user = userEvent.setup();
     const { router } = renderApp('/catalogo');

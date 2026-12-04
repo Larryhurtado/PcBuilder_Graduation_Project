@@ -91,6 +91,15 @@ function PriceRange({ minPrice, maxPrice, onCommit }) {
   const [min, setMin] = useState(minPrice ?? '');
   const [max, setMax] = useState(maxPrice ?? '');
   const [error, setError] = useState('');
+  // Si el filtro cambia desde fuera (o al aplicarse), solo se actualiza el campo que cambió: así
+  // no se pierde lo que se está escribiendo en el otro ni el foco (H-005)
+  const [applied, setApplied] = useState({ minPrice, maxPrice });
+  if (applied.minPrice !== minPrice || applied.maxPrice !== maxPrice) {
+    setApplied({ minPrice, maxPrice });
+    if (applied.minPrice !== minPrice) setMin(minPrice ?? '');
+    if (applied.maxPrice !== maxPrice) setMax(maxPrice ?? '');
+    setError('');
+  }
 
   const commit = () => {
     if (min && max && Number(min) > Number(max)) {
@@ -253,12 +262,7 @@ export default function FilterPanel({ filters, update, clear, titleId }) {
       </Section>
 
       <Section title="Rango de precio" aside="COP ($)">
-        <PriceRange
-          key={`${filters.minPrice}-${filters.maxPrice}`}
-          minPrice={filters.minPrice}
-          maxPrice={filters.maxPrice}
-          onCommit={update}
-        />
+        <PriceRange minPrice={filters.minPrice} maxPrice={filters.maxPrice} onCommit={update} />
       </Section>
 
       <Section title="Condición">
