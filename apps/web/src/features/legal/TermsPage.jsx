@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { PLATFORM_NAME } from '../../shared/config.js';
-import LegalPage, { Pending } from './LegalPage.jsx';
+import LegalPage, { CONTACT_EMAIL } from './LegalPage.jsx';
 
 const sections = [
   {
@@ -116,7 +116,10 @@ const sections = [
     title: 'Responsabilidad',
     body: (
       <p>
-        <Pending>limitación de responsabilidad por definir con asesoría jurídica</Pending>
+        {PLATFORM_NAME} es una herramienta informativa y educativa. No respondemos por la compra, la
+        entrega o la garantía acordadas entre compradores y tiendas, ni por errores en los datos
+        técnicos que vienen de terceros. Nada de lo anterior limita los derechos que la ley
+        colombiana reconoce a los consumidores.
       </p>
     ),
   },
@@ -126,11 +129,14 @@ const sections = [
     body: (
       <>
         <p>
-          Podemos actualizar estas condiciones.{' '}
-          <Pending>forma de aviso de cambios por definir</Pending>
+          Podemos actualizar estas condiciones. Si el cambio es importante, lo avisaremos en la
+          plataforma con al menos 15 días de anticipación y publicaremos aquí la nueva versión.
         </p>
         <p>
-          Ley aplicable y jurisdicción: <Pending>por definir</Pending>.
+          Ley aplicable y jurisdicción: las leyes de la República de Colombia. Las diferencias se
+          resolverán ante los jueces de Santiago de Cali, sin perjuicio de las competencias de la
+          Superintendencia de Industria y Comercio. Para cualquier consulta escríbenos a{' '}
+          {CONTACT_EMAIL}.
         </p>
       </>
     ),

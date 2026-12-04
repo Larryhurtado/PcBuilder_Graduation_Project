@@ -12,14 +12,10 @@ export const LEGAL_DOCUMENTS = [
 ];
 
 /**
- * Dato que todavía no está definido en un documento legal: se ve resaltado y entre corchetes para
- * que nadie lo confunda con texto definitivo.
+ * Correo de contacto provisional de los documentos legales. El dominio `.example` está reservado
+ * y no recibe correo: hay que cambiarlo por el definitivo antes de publicar la plataforma.
  */
-export function Pending({ children }) {
-  return (
-    <mark className="rounded bg-unverifiable/20 px-1.5 py-0.5 text-on-surface">[{children}]</mark>
-  );
-}
+export const CONTACT_EMAIL = 'privacidad@pcbuilder.example';
 
 /**
  * Marco de las páginas legales: título, aviso de borrador (si lo es), índice con enlaces a cada
@@ -47,8 +43,9 @@ export default function LegalPage({ path, title, intro, version, draft = false, 
         >
           <Icon name="edit_note" className="mt-0.5 text-[22px] text-unverifiable" />
           <span>
-            <strong>Este documento es un borrador</strong> y está pendiente de revisión jurídica. Lo
-            que aparece <Pending>entre corchetes</Pending> aún no está definido.
+            <strong>Este documento es un borrador</strong> y está pendiente de revisión jurídica.
+            Los datos de contacto y las condiciones son provisionales, de ejemplo, y se actualizarán
+            antes de publicar la plataforma.
           </span>
         </p>
       )}

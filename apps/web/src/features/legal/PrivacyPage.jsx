@@ -1,6 +1,6 @@
 import { PRIVACY_POLICY_VERSION } from '@hw/contracts';
 import { PLATFORM_NAME } from '../../shared/config.js';
-import LegalPage, { Pending } from './LegalPage.jsx';
+import LegalPage, { CONTACT_EMAIL } from './LegalPage.jsx';
 
 const sections = [
   {
@@ -11,12 +11,10 @@ const sections = [
         <p>
           {PLATFORM_NAME} es una plataforma educativa que agrega ofertas de tiendas de hardware y
           verifica la compatibilidad de los componentes. El responsable del tratamiento de los datos
-          personales es <Pending>nombre del responsable por definir</Pending>.
+          personales es el equipo del proyecto {PLATFORM_NAME}, un proyecto de grado de Ingeniería
+          de Sistemas con domicilio en Santiago de Cali, Colombia.
         </p>
-        <p>
-          Contacto para consultas sobre tus datos: <Pending>correo de contacto por definir</Pending>
-          .
-        </p>
+        <p>Contacto para consultas sobre tus datos: {CONTACT_EMAIL}.</p>
       </>
     ),
   },
@@ -39,8 +37,9 @@ const sections = [
         </li>
         <li>
           <strong>Uso de las ofertas:</strong> registramos las visitas a las ofertas y los clics al
-          WhatsApp de la tienda para mostrar estadísticas a los vendedores.{' '}
-          <Pending>detalle de qué se almacena de cada visita por definir</Pending>
+          WhatsApp de la tienda para mostrar estadísticas a los vendedores. De cada visita o clic
+          guardamos la oferta, la tienda, el tipo de evento, la fecha y un código anónimo de la
+          sesión que no permite saber quién eres. No guardamos tu dirección IP en esas estadísticas.
         </li>
       </ul>
     ),
@@ -73,9 +72,9 @@ const sections = [
           <li>Presentar quejas ante la Superintendencia de Industria y Comercio.</li>
         </ul>
         <p>
-          Para ejercerlos escríbenos a <Pending>correo de contacto por definir</Pending>. La opción
-          de eliminar tu cuenta desde «Mi cuenta» todavía no está disponible: aparece como
-          «Próximamente».
+          Para ejercerlos escríbenos a {CONTACT_EMAIL}. Respondemos las consultas en un máximo de 10
+          días hábiles y los reclamos en un máximo de 15 días hábiles. También puedes eliminar tu
+          cuenta desde «Mi cuenta» confirmando tu contraseña: tus datos personales se anonimizan.
         </p>
       </>
     ),
@@ -108,8 +107,18 @@ const sections = [
           que ese servicio recibe tu dirección IP al abrir la página.
         </li>
         <li>
-          <strong>Correo:</strong> el servicio que enviará los correos de recuperación de contraseña{' '}
-          <Pending>proveedor de correo por definir</Pending>.
+          <strong>Correo:</strong> los correos de recuperación de contraseña se envían con Gmail
+          (Google), que actúa como encargado del tratamiento y recibe tu correo electrónico para
+          entregar el mensaje.
+        </li>
+        <li>
+          <strong>Imágenes:</strong> las fotos de las ofertas y los logos de las tiendas se guardan
+          en Cloudinary, que actúa como encargado del tratamiento.
+        </li>
+        <li>
+          <strong>Transferencia internacional:</strong> Google y Cloudinary pueden almacenar la
+          información en servidores fuera de Colombia. Esa transferencia ocurre solo para prestar el
+          servicio y la informamos aquí.
         </li>
       </ul>
     ),
@@ -120,13 +129,14 @@ const sections = [
     body: (
       <>
         <p>
-          Guardamos tus datos mientras tengas la cuenta y el tiempo que la ley exija:{' '}
-          <Pending>tiempo de conservación por definir</Pending>.
+          Guardamos tus datos mientras tengas la cuenta. Al eliminarla, tus datos personales se
+          anonimizan. Las estadísticas de visitas y clics se conservan hasta 13 meses y los
+          registros de auditoría hasta 2 años.
         </p>
         <p>
           Protegemos las contraseñas con cifrado y limitamos los intentos repetidos de ingreso y de
-          recuperación de contraseña.{' '}
-          <Pending>medidas adicionales de seguridad por confirmar</Pending>
+          recuperación de contraseña. La sesión se mantiene con una cookie que las páginas no pueden
+          leer y cada persona solo accede a sus propios datos.
         </p>
       </>
     ),
