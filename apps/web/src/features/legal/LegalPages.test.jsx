@@ -58,7 +58,7 @@ describe('Atribución de datos', () => {
 });
 
 describe('Política de privacidad', () => {
-  it('es un borrador con la versión de la política y los datos por definir resaltados', () => {
+  it('es un borrador con la versión de la política y el contacto provisional', () => {
     open('/privacidad');
     expect(
       screen.getByRole('heading', { level: 1, name: 'Política de privacidad' }),
@@ -68,8 +68,10 @@ describe('Política de privacidad', () => {
       'borrador y está pendiente de revisión jurídica',
     );
     expect(main().getByText('Versión 2026-01')).toBeInTheDocument();
-    expect(main().getAllByText('[correo de contacto por definir]').length).toBeGreaterThan(0);
-    expect(main().getByText('[nombre del responsable por definir]')).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent('provisionales, de ejemplo');
+    expect(main().getAllByText(/privacidad@pcbuilder\.example/).length).toBeGreaterThan(0);
+    expect(main().getByText(/el equipo del proyecto PcBuilder/)).toBeInTheDocument();
+    expect(main().queryByText(/por definir|por confirmar/)).not.toBeInTheDocument();
   });
 
   it('nombra los derechos de la Ley 1581 de 2012', () => {
@@ -82,9 +84,9 @@ describe('Política de privacidad', () => {
     ).toBeInTheDocument();
   });
 
-  it('no promete lo que todavía no existe: eliminar la cuenta es Próximamente', () => {
+  it('explica que la cuenta se elimina desde Mi cuenta', () => {
     open('/privacidad');
-    expect(main().getByText(/todavía no está disponible/)).toBeInTheDocument();
+    expect(main().getByText(/eliminar tu\s+cuenta desde «Mi cuenta»/)).toBeInTheDocument();
   });
 
   it('cuenta lo que hace el sitio con la sesión, las tipografías y WhatsApp', () => {
@@ -111,12 +113,11 @@ describe('Términos y condiciones', () => {
     ).toBeInTheDocument();
   });
 
-  it('deja por definir la limitación de responsabilidad y la ley aplicable', () => {
+  it('fija la responsabilidad y la ley aplicable sin datos por definir', () => {
     open('/terminos');
-    expect(
-      main().getByText('[limitación de responsabilidad por definir con asesoría jurídica]'),
-    ).toBeInTheDocument();
-    expect(main().getByText('[por definir]')).toBeInTheDocument();
+    expect(main().getByText(/herramienta informativa y educativa/)).toBeInTheDocument();
+    expect(main().getByText(/leyes de la República de Colombia/)).toBeInTheDocument();
+    expect(main().queryByText(/por definir/)).not.toBeInTheDocument();
   });
 
   it('remite a la política de privacidad y a la atribución', () => {
