@@ -538,7 +538,7 @@ function SettingsForm({ store, verification }) {
 
           <section
             aria-label="Ayuda"
-            className={`${card} flex items-center justify-between gap-space-sm`}
+            className={`${card} flex flex-wrap items-center justify-between gap-space-sm`}
           >
             <div className="flex items-center gap-space-sm">
               <Icon name="support_agent" className="text-[24px] text-primary" />
