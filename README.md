@@ -60,7 +60,7 @@ Necesitas Git, **Node.js 22 o superior** y **PostgreSQL 15 o superior**.
 
 6. Abre <http://localhost:5173>. Las cuentas de demostración (`comprador1@demo.test`, `vendedor1@demo.test`, `admin@demo.test`) usan la contraseña `Demo#2026`.
 
-Las pruebas se ejecutan con `npm test`. Las variables de entorno, los servicios opcionales y el despliegue están en [`docs/configuracion.md`](docs/configuracion.md).
+Las pruebas se ejecutan con `npm test`. Los servicios opcionales y el despliegue están en [`docs/configuracion.md`](docs/configuracion.md).
 
 ## Atribución de datos
 
