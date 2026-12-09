@@ -20,7 +20,7 @@ Es un trabajo de grado de Ingeniería de Sistemas de la Institución Universitar
 ## Integrantes
 
 - **Larry Hurtado Hurtado:** frontend.
-- **Erick Andrés Guapacha Bejarano:** backend, base de datos y motor de compatibilidad.
+- **Erick Andrés Guapacha Bejarano:** backend.
 
 ## Cómo ejecutarlo
 
