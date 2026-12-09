@@ -14,3 +14,8 @@ Thumbs.db
 # Resultados de las pruebas e2e (Playwright)
 test-results/
 playwright-report/
+
+# Documentos internos de trabajo
+docs/contexto-frontend.md
+docs/plan-de-desarrollo.md
+docs/plan-semana-1.md
